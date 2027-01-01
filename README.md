@@ -1,8 +1,8 @@
-# Laci
+# Laci: Cashier App
 
-A cashier app for small shops, built with Flutter. Products and sales are stored by a Laravel REST API, [laravel-product-api](https://github.com/rifkihariyanto25/laravel-product-api).
+A cashier app for small shops, built with Flutter. It keeps selling when the internet is down. Products and sales are stored by a Laravel REST API, [laravel-cashier-api](https://github.com/rifkihariyanto25/laravel-cashier-api).
 
-Get the Android APK from the [releases](https://github.com/rifkihariyanto25/flutter-product-list/releases). After installing it, tap **Atur server** and enter the address and password of your server, which you can set up with the [hosting guide](https://github.com/rifkihariyanto25/laravel-product-api/blob/main/docs/hosting.md) (in Indonesian).
+There is no release yet. Until then, an Android APK (`laci-apk`) is attached to each run in the [Actions tab](https://github.com/rifkihariyanto25/flutter-cashier-app/actions). Downloading it requires a GitHub account. After installing it, tap **Atur server** and enter the address and password of your server, which you can set up with the [hosting guide](https://github.com/rifkihariyanto25/laravel-cashier-api/blob/main/docs/hosting.md) (in Indonesian).
 
 | Cashier | Payment | Receipt | Report | Dark mode |
 | --- | --- | --- | --- | --- |
@@ -23,20 +23,6 @@ Get the Android APK from the [releases](https://github.com/rifkihariyanto25/flut
 - Receipts sent through WhatsApp, with the name of the shop
 - Light and dark mode, following the phone, and room for large text
 
-### Selling without internet
-
-Every sale is saved on the phone first and then sent to the server. Waiting sales are sent when the app opens or comes back to the front, and every 30 seconds while it is open. They are not sent while the app is closed.
-
-- A sale keeps its own code, so sending it again never records it twice.
-- A sale keeps the price and time at which it was made, even if the product changes before it is sent.
-- Two phones can sell the last item at the same moment. Both sales are kept and the stock goes below zero, which shows that it has to be counted again.
-- A sale that the server refuses stays on the phone with the reason.
-- Uninstalling the app or clearing its data deletes sales that were not sent yet.
-
-Without a connection, product photos and reports are not shown. Sales that wait on a phone are not in the report until they are sent. The report shows revenue, not profit, because cost prices are not recorded.
-
-There are no user accounts. The server can require one shop password, which the app sends with every request. It is stored on the phone without extra encryption.
-
 ## Tech Stack
 
 - Flutter 3.50 or later (Dart 3.14)
@@ -45,13 +31,26 @@ There are no user accounts. The server can require one shop password, which the 
 - `shared_preferences`
 - `url_launcher`
 
+## Project Structure
+
+| Path | Contents |
+|---|---|
+| `lib/main.dart` | App entry point |
+| `lib/*_page.dart` | One file per page: cashier, checkout, receipt, product detail, and report |
+| `lib/sale_queue.dart` | Sales waiting to be sent to the server |
+| `lib/product_cache.dart` | Last loaded products, for selling offline |
+| `lib/shop_api.dart`, `lib/server.dart` | API requests, and the server address set in the app |
+| `lib/theme.dart` | Colors and fonts |
+| `assets/produk/` | Product drawings |
+| `test/` | Unit and widget tests |
+
 ## Getting Started
 
-Prerequisites: Flutter 3.50 or later, and a running [laravel-product-api](https://github.com/rifkihariyanto25/laravel-product-api).
+Prerequisites: Flutter 3.50 or later, and a running [laravel-cashier-api](https://github.com/rifkihariyanto25/laravel-cashier-api).
 
 ```bash
-git clone https://github.com/rifkihariyanto25/flutter-product-list.git
-cd flutter-product-list
+git clone https://github.com/rifkihariyanto25/flutter-cashier-app.git
+cd flutter-cashier-app
 flutter pub get
 flutter run
 ```
@@ -60,9 +59,15 @@ In a debug build, the default API address is `http://10.0.2.2:8000` on the Andro
 
 Product photos need `php artisan storage:link` on the backend. In a web build, the browser may block photos because of CORS.
 
-Run the tests with `flutter test`. GitHub Actions runs them on every push and builds an Android APK, which is attached to each run as `laci-apk`.
+## Tests
 
-### Publishing a release
+```bash
+flutter test
+```
+
+GitHub Actions runs them on every push and builds the APK.
+
+## Publishing a Release
 
 Run the Release workflow from the Actions tab. It builds the APK and publishes it with `docs/release-notes.md`.
 
@@ -77,11 +82,23 @@ Then add two repository secrets under Settings > Secrets and variables > Actions
 
 ## API
 
-The app uses `GET /api/product`, `GET /api/report`, `GET /api/sales`, `POST /api/sales`, and `POST /api/sales/{kode}/cancel`. They are described in the [backend README](https://github.com/rifkihariyanto25/laravel-product-api#sales-api).
+The app uses `GET /api/product`, `GET /api/report`, `GET /api/sales`, `POST /api/sales`, and `POST /api/sales/{kode}/cancel`. They are described in the [backend README](https://github.com/rifkihariyanto25/laravel-cashier-api#sales-api).
 
-## Credits
+## Selling without Internet
 
+Every sale is saved on the phone first and then sent to the server. Waiting sales are sent when the app opens or comes back to the front, and every 30 seconds while it is open. They are not sent while the app is closed.
+
+- A sale keeps its own code, so sending it again never records it twice.
+- A sale keeps the price and time at which it was made, even if the product changes before it is sent.
+- Two phones can sell the last item at the same moment. Both sales are kept and the stock goes below zero, which shows that it has to be counted again.
+- A sale that the server refuses stays on the phone with the reason.
+- Uninstalling the app or clearing its data deletes sales that were not sent yet.
+
+Without a connection, product photos and reports are not shown. Sales that wait on a phone are not in the report until they are sent. The report shows revenue, not profit, because cost prices are not recorded.
+
+## Notes
+
+- There are no user accounts. The server can require one shop password, which the app sends with every request. It is stored on the phone without extra encryption.
 - Product drawings: [Fluent Emoji](https://github.com/microsoft/fluentui-emoji) by Microsoft, MIT License
 - Typeface: [Bricolage Grotesque](https://github.com/ateliertriay/bricolage) by Atelier Triay, SIL Open Font License
-
-Both licenses are included next to the files in `assets`.
+- Both licenses are included next to the files in `assets`.

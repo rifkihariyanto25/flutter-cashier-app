@@ -1,4 +1,4 @@
-/// One product as sent by laravel-product-api (`GET /api/product`).
+/// One product as sent by laravel-cashier-api (`GET /api/product`).
 class Product {
   const Product({
     required this.id,

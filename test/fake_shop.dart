@@ -5,7 +5,7 @@ import 'package:http/testing.dart';
 import 'package:laci/sale_queue.dart';
 import 'package:laci/shop_api.dart';
 
-/// Answers like laravel-product-api, and remembers what was sent to it.
+/// Answers like laravel-cashier-api, and remembers what was sent to it.
 class FakeShop {
   final products = [
     {
