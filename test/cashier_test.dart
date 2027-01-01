@@ -1,5 +1,4 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:http/http.dart' as http;
 import 'package:laci/cart.dart';
 import 'package:laci/main.dart';
 import 'package:laci/product.dart';

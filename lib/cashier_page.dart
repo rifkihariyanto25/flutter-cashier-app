@@ -136,7 +136,7 @@ class _CashierPageState extends State<CashierPage> {
           listenable: _cart,
           builder: (context, _) => Column(
             children: [
-              if (_notice() case final notice?) notice,
+              ?_notice(),
               Expanded(child: _body()),
               if (!_cart.isEmpty)
                 Padding(
