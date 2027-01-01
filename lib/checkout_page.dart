@@ -4,21 +4,14 @@ import 'cart.dart';
 import 'quantity_stepper.dart';
 import 'receipt_page.dart';
 import 'rupiah.dart';
-import 'shop_api.dart';
+import 'sale.dart';
+import 'sale_queue.dart';
 
 class CheckoutPage extends StatefulWidget {
-  const CheckoutPage({
-    super.key,
-    required this.api,
-    required this.cart,
-    required this.onReload,
-  });
+  const CheckoutPage({super.key, required this.queue, required this.cart});
 
-  final ShopApi api;
+  final SaleQueue queue;
   final Cart cart;
-
-  /// Loads the products again and applies their prices to the cart.
-  final Future<void> Function() onReload;
 
   @override
   State<CheckoutPage> createState() => _CheckoutPageState();
@@ -26,7 +19,7 @@ class CheckoutPage extends StatefulWidget {
 
 class _CheckoutPageState extends State<CheckoutPage> {
   final _paid = TextEditingController();
-  bool _sending = false;
+  bool _saving = false;
   String? _error;
 
   /// Set by the "exact amount" button, which also works for prices with cents.
@@ -47,40 +40,58 @@ class _CheckoutPageState extends State<CheckoutPage> {
     _paid.text = formatRupiah(amount).substring(2);
   });
 
+  bool _exceedsStock(CartLine line) {
+    final stock = widget.queue.stockOf(line.product);
+    return stock != null && line.quantity > stock;
+  }
+
   Future<void> _finish() async {
     setState(() {
-      _sending = true;
+      _saving = true;
       _error = null;
     });
+    final sale = Sale(
+      code: newSaleCode(),
+      total: widget.cart.total,
+      paid: _amount,
+      time: DateTime.now(),
+      cancelled: false,
+      items: [
+        for (final line in widget.cart.lines)
+          SaleItem(
+            productId: line.product.id,
+            name: line.product.name,
+            price: line.product.price,
+            quantity: line.quantity,
+          ),
+      ],
+    );
     try {
-      final sale = await widget.api.recordSale(widget.cart, _amount);
-      widget.cart.clear();
-      if (!mounted) return;
-      await Navigator.pushReplacement(
-        context,
-        MaterialPageRoute<void>(
-          builder: (_) => ReceiptPage(api: widget.api, sale: sale, isNew: true),
-        ),
-      );
-    } on ApiException catch (e) {
-      if (e.productsChanged) await widget.onReload();
+      await widget.queue.add(sale);
+    } catch (_) {
       if (!mounted) return;
       setState(() {
-        _sending = false;
-        if (e.productsChanged) _exact = false;
-        _error = e.uncertain
-            ? '${e.message} Transaksi belum pasti tersimpan. Tekan Selesaikan '
-                  'lagi, transaksi yang sama tidak akan tercatat dua kali.'
-            : e.message;
+        _saving = false;
+        _error = 'Transaksi gagal disimpan di HP. Coba lagi.';
       });
+      return;
     }
+    widget.cart.clear();
+    if (!mounted) return;
+    Navigator.pushReplacement(
+      context,
+      MaterialPageRoute<void>(
+        builder: (_) =>
+            ReceiptPage(queue: widget.queue, sale: sale, isNew: true),
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return PopScope(
-      canPop: !_sending,
+      canPop: !_saving,
       child: Scaffold(
         appBar: AppBar(title: const Text('Pembayaran')),
         body: SafeArea(
@@ -99,16 +110,17 @@ class _CheckoutPageState extends State<CheckoutPage> {
                   children: [
                     for (final line in cart.lines)
                       AbsorbPointer(
-                        absorbing: _sending,
+                        absorbing: _saving,
                         child: ListTile(
                           contentPadding: EdgeInsets.zero,
                           title: Text(line.product.name),
                           subtitle: Text(
-                            line.exceedsStock
+                            _exceedsStock(line)
                                 ? '${formatRupiah(line.subtotal)}. Melebihi '
-                                      'stok tercatat (${line.product.stock}).'
+                                      'stok tercatat '
+                                      '(${widget.queue.stockOf(line.product)}).'
                                 : formatRupiah(line.subtotal),
-                            style: line.exceedsStock
+                            style: _exceedsStock(line)
                                 ? TextStyle(color: theme.colorScheme.error)
                                 : null,
                           ),
@@ -126,7 +138,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
                     const SizedBox(height: 16),
                     TextField(
                       controller: _paid,
-                      enabled: !_sending,
+                      enabled: !_saving,
                       onChanged: (_) => setState(() => _exact = false),
                       keyboardType: TextInputType.number,
                       inputFormatters: const [ThousandsFormatter()],
@@ -143,7 +155,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
                         ChoiceChip(
                           label: const Text('Uang pas'),
                           selected: _exact,
-                          onSelected: _sending
+                          onSelected: _saving
                               ? null
                               : (_) => setState(() {
                                   _exact = true;
@@ -154,7 +166,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
                           if (amount > cart.total)
                             ActionChip(
                               label: Text(formatRupiah(amount)),
-                              onPressed: _sending
+                              onPressed: _saving
                                   ? null
                                   : () => _setPaid(amount),
                             ),
@@ -183,11 +195,11 @@ class _CheckoutPageState extends State<CheckoutPage> {
                       ),
                     const SizedBox(height: 24),
                     FilledButton(
-                      onPressed: _sending || change < 0 ? null : _finish,
+                      onPressed: _saving || change < 0 ? null : _finish,
                       style: FilledButton.styleFrom(
                         padding: const EdgeInsets.all(16),
                       ),
-                      child: Text(_sending ? 'Menyimpan...' : 'Selesaikan'),
+                      child: Text(_saving ? 'Menyimpan...' : 'Selesaikan'),
                     ),
                   ],
                 ),

@@ -1,19 +1,24 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import 'cart.dart';
 import 'checkout_page.dart';
 import 'product.dart';
+import 'product_cache.dart';
 import 'product_detail_page.dart';
 import 'product_image.dart';
 import 'quantity_stepper.dart';
+import 'receipt_page.dart';
 import 'rupiah.dart';
+import 'sale_queue.dart';
 import 'sales_page.dart';
 import 'shop_api.dart';
 
 class CashierPage extends StatefulWidget {
-  const CashierPage({super.key, required this.api});
+  const CashierPage({super.key, required this.queue});
 
-  final ShopApi api;
+  final SaleQueue queue;
 
   @override
   State<CashierPage> createState() => _CashierPageState();
@@ -24,36 +29,79 @@ class _CashierPageState extends State<CashierPage> {
   List<Product>? _products;
   String? _error;
   String _query = '';
+  DateTime? _loadedAt;
+
+  /// When the products on screen were received, if the last attempt failed.
+  DateTime? _staleSince;
+  int _synced = 0;
+  late final Timer _timer;
+  late final AppLifecycleListener _lifecycle;
 
   @override
   void initState() {
     super.initState();
-    _load();
+    _synced = widget.queue.synced;
+    widget.queue.addListener(_queueChanged);
+    _timer = Timer.periodic(const Duration(seconds: 30), (_) => _sync());
+    _lifecycle = AppLifecycleListener(onResume: _sync);
+    _start();
   }
 
   @override
   void dispose() {
+    _timer.cancel();
+    _lifecycle.dispose();
+    widget.queue.removeListener(_queueChanged);
     _cart.dispose();
     super.dispose();
   }
 
-  Future<void> _load() async {
+  Future<void> _start() async {
+    final cached = await CachedProducts.load();
+    if (!mounted) return;
+    if (cached != null) _show(cached.products);
+    _sync();
+    await _load(cachedAt: cached?.time);
+  }
+
+  void _sync() {
+    if (widget.queue.waiting > 0) widget.queue.send();
+    if (_staleSince != null) _load();
+  }
+
+  void _queueChanged() {
+    setState(() {});
+    if (_synced == widget.queue.synced) return;
+    _synced = widget.queue.synced;
+    _load();
+  }
+
+  void _show(List<Product> products) {
+    setState(() => _products = products);
+    _cart.refresh(products);
+  }
+
+  Future<void> _load({DateTime? cachedAt}) async {
     try {
-      final products = await widget.api.fetchProducts();
+      final products = await widget.queue.api.fetchProducts();
       if (!mounted) return;
+      _show(products);
       setState(() {
-        _products = products;
+        _loadedAt = DateTime.now();
+        _staleSince = null;
         _error = null;
       });
-      _cart.refresh(products);
+      try {
+        await CachedProducts(products, _loadedAt!).save();
+      } catch (_) {
+        // Selling still works, only the next start without internet will not
+      }
     } on ApiException catch (e) {
       if (!mounted) return;
-      setState(() => _error = e.message);
-      // Keep the old list on screen when only a refresh failed.
-      if (_products != null) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(e.message)));
-      }
+      setState(() {
+        _error = e.message;
+        _staleSince = _loadedAt ?? cachedAt ?? _staleSince;
+      });
     }
   }
 
@@ -62,23 +110,12 @@ class _CashierPageState extends State<CashierPage> {
     _load();
   }
 
-  Future<void> _checkOut() async {
-    await Navigator.push(
-      context,
-      MaterialPageRoute<void>(
-        builder: (_) =>
-            CheckoutPage(api: widget.api, cart: _cart, onReload: _load),
-      ),
-    );
-    _load();
-  }
+  void _open(Widget page) =>
+      Navigator.push(context, MaterialPageRoute<void>(builder: (_) => page));
 
-  Future<void> _openSales() async {
-    await Navigator.push(
-      context,
-      MaterialPageRoute<void>(builder: (_) => SalesPage(api: widget.api)),
-    );
-    _load();
+  Future<void> _refresh() async {
+    await widget.queue.send();
+    await _load();
   }
 
   @override
@@ -88,7 +125,7 @@ class _CashierPageState extends State<CashierPage> {
         title: const Text('Kasir'),
         actions: [
           IconButton(
-            onPressed: _openSales,
+            onPressed: () => _open(SalesPage(queue: widget.queue)),
             icon: const Icon(Icons.receipt_long),
             tooltip: 'Transaksi terbaru',
           ),
@@ -99,6 +136,7 @@ class _CashierPageState extends State<CashierPage> {
           listenable: _cart,
           builder: (context, _) => Column(
             children: [
+              if (_notice() case final notice?) notice,
               Expanded(child: _body()),
               if (!_cart.isEmpty)
                 Padding(
@@ -106,7 +144,8 @@ class _CashierPageState extends State<CashierPage> {
                   child: SizedBox(
                     width: double.infinity,
                     child: FilledButton(
-                      onPressed: _checkOut,
+                      onPressed: () =>
+                          _open(CheckoutPage(queue: widget.queue, cart: _cart)),
                       style: FilledButton.styleFrom(
                         padding: const EdgeInsets.all(16),
                       ),
@@ -120,6 +159,34 @@ class _CashierPageState extends State<CashierPage> {
                 ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+
+  Widget? _notice() {
+    final waiting = widget.queue.waiting;
+    final stale = _staleSince;
+    final rejected = widget.queue.rejected;
+    final lines = [
+      if (rejected > 0)
+        '$rejected transaksi ditolak server. Buka daftar transaksi.',
+      if (waiting > 0)
+        '$waiting transaksi belum terkirim. Dikirim otomatis saat terhubung.',
+      if (stale != null)
+        'Belum terhubung. Produk dari ${formatSaleTime(context, stale)}.',
+    ];
+    if (lines.isEmpty) return null;
+    final colors = Theme.of(context).colorScheme;
+    return Semantics(
+      liveRegion: true,
+      child: Container(
+        width: double.infinity,
+        color: colors.secondaryContainer,
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        child: Text(
+          lines.join('\n'),
+          style: TextStyle(color: colors.onSecondaryContainer),
         ),
       ),
     );
@@ -167,7 +234,7 @@ class _CashierPageState extends State<CashierPage> {
         ),
         Expanded(
           child: RefreshIndicator(
-            onRefresh: _load,
+            onRefresh: _refresh,
             child: visible.isEmpty
                 ? ListView(
                     physics: const AlwaysScrollableScrollPhysics(),
@@ -197,10 +264,10 @@ class _CashierPageState extends State<CashierPage> {
   Widget _tile(Product product) {
     final url = product.imagePath == null
         ? null
-        : widget.api.imageUrl(product.imagePath!);
+        : widget.queue.api.imageUrl(product.imagePath!);
 
     final quantity = _cart.quantityOf(product);
-    final stock = product.stock;
+    final stock = widget.queue.stockOf(product);
     return ListTile(
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
       leading: Tooltip(

@@ -4,7 +4,6 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
-import 'cart.dart';
 import 'product.dart';
 import 'sale.dart';
 
@@ -12,17 +11,18 @@ import 'sale.dart';
 class ApiException implements Exception {
   const ApiException(
     this.message, {
-    this.productsChanged = false,
-    this.uncertain = false,
+    this.rejected = false,
+    this.unreachable = false,
   });
 
   final String message;
 
-  /// The products on screen are out of date and must be loaded again.
-  final bool productsChanged;
+  /// The server understood the request and refused it, so trying again is
+  /// pointless. Any other failure may be temporary.
+  final bool rejected;
 
-  /// The server may have handled the request even though no answer arrived.
-  final bool uncertain;
+  /// No answer arrived. The server may still have handled the request.
+  final bool unreachable;
 }
 
 class ShopApi {
@@ -61,30 +61,13 @@ class ShopApi {
     ],
   );
 
-  Future<Sale> recordSale(Cart cart, num paid) => _send(
-    _client.post(
-      _uri('sales'),
-      headers: _headers,
-      body: jsonEncode({
-        'kode': cart.code,
-        'dibayar': paid,
-        'items': [
-          for (final line in cart.lines)
-            {
-              'product_id': line.product.id,
-              'harga': line.product.price,
-              'jumlah': line.quantity,
-            },
-        ],
-      }),
-    ),
+  Future<Sale> recordSale(Sale sale) => _send(
+    _client.post(_uri('sales'), headers: _headers, body: jsonEncode(sale)),
     _sale,
   );
 
-  Future<Sale> cancelSale(Sale sale) => _send(
-    _client.post(_uri('sales/${sale.code}/cancel'), headers: _headers),
-    _sale,
-  );
+  Future<Sale> cancelSale(String code) =>
+      _send(_client.post(_uri('sales/$code/cancel'), headers: _headers), _sale);
 
   static const _headers = {
     'Accept': 'application/json',
@@ -106,10 +89,13 @@ class ShopApi {
     } on TimeoutException {
       throw ApiException(
         'Server di $baseUrl terlalu lama merespons.',
-        uncertain: true,
+        unreachable: true,
       );
     } on Exception {
-      throw ApiException('Tidak dapat terhubung ke $baseUrl.', uncertain: true);
+      throw ApiException(
+        'Tidak dapat terhubung ke $baseUrl.',
+        unreachable: true,
+      );
     }
 
     final Map<String, dynamic> body;
@@ -122,18 +108,16 @@ class ShopApi {
         response.statusCode < 300
             ? 'Format data dari server tidak dikenali.'
             : 'Server mengembalikan kode ${response.statusCode}.',
-        uncertain: true,
       );
     }
 
-    // 409 and 422 carry a message written for the cashier
-    final explained = response.statusCode == 409 || response.statusCode == 422;
+    // 422 carries a message written for the cashier
+    final rejected = response.statusCode == 422;
     throw ApiException(
-      explained && body['message'] is String
+      rejected && body['message'] is String
           ? body['message'] as String
           : 'Server mengembalikan kode ${response.statusCode}.',
-      productsChanged: response.statusCode == 409,
-      uncertain: response.statusCode >= 500,
+      rejected: rejected,
     );
   }
 }

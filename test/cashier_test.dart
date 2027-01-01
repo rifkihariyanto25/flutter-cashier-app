@@ -19,29 +19,15 @@ void main() {
   }
 
   Future<void> open(WidgetTester tester, FakeShop shop) async {
-    await tester.pumpWidget(LaciApp(api: shop.api));
+    await tester.pumpWidget(LaciApp(queue: shop.openQueue()));
     await tester.pumpAndSettle();
   }
 
-  test('changing the cart makes it a different sale', () {
-    const coffee = Product(id: 1, name: 'Kopi', price: 10000, stock: 5);
+  test('the cart follows new prices and dropped products', () {
+    const coffee = Product(id: 1, name: 'Kopi', price: 10000);
     final cart = Cart()..setQuantity(coffee, 2);
-    final code = cart.code;
-    expect(
-      code,
-      matches(
-        RegExp(
-          r'^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$',
-        ),
-      ),
-    );
-
-    cart.refresh(const [Product(id: 1, name: 'Kopi', price: 10000, stock: 1)]);
-    expect(cart.code, code);
-    expect(cart.lines.single.exceedsStock, isTrue);
 
     cart.refresh(const [Product(id: 1, name: 'Kopi', price: 12000)]);
-    expect(cart.code, isNot(code));
     expect(cart.total, 24000);
 
     cart.refresh(const []);
@@ -100,41 +86,42 @@ void main() {
     });
   }
 
-  testWidgets('a lost answer can be sent again without a second sale', (
-    tester,
-  ) async {
-    final shop = FakeShop()..loseAnswer = true;
-    await open(tester, shop);
-    await tapText(tester, 'Teh Hijau');
-    await tapText(tester, 'Bayar 1 barang, Rp12.500,50');
-    await tapText(tester, 'Uang pas');
-    await tapText(tester, 'Selesaikan');
-    expect(find.textContaining('belum pasti tersimpan'), findsOneWidget);
-
-    await tapText(tester, 'Selesaikan');
-    expect(find.text('Transaksi tersimpan'), findsOneWidget);
-    expect(shop.requests, hasLength(2));
-    expect(shop.sales, hasLength(1));
-  });
-
-  testWidgets('a changed price is shown before the sale is finished', (
+  testWidgets('sells without internet after a restart, then sends', (
     tester,
   ) async {
     final shop = FakeShop();
     await open(tester, shop);
+    await tester.pumpWidget(const SizedBox());
+
+    shop.offline = true;
+    await open(tester, shop);
+    expect(find.textContaining('Belum terhubung. Produk dari'), findsOneWidget);
+    expect(find.text('Rp75.000, stok 1'), findsOneWidget);
+
     await tapText(tester, 'Kopi Arabika');
     await tapText(tester, 'Bayar 1 barang, Rp75.000');
-    await tester.enterText(find.byType(TextField), '100000');
-    await tester.pump();
-    shop
-      ..products.first['harga'] = '80000.00'
-      ..nextSale = () =>
-          http.Response('{"message":"Produk atau harganya berubah."}', 409);
+    await tapText(tester, 'Uang pas');
     await tapText(tester, 'Selesaikan');
+    expect(
+      find.text('Tersimpan di HP, belum terkirim ke server.'),
+      findsOneWidget,
+    );
+    await tapText(tester, 'Transaksi baru');
+    expect(find.textContaining('1 transaksi belum terkirim'), findsOneWidget);
+    expect(find.text('Rp75.000, stok 0'), findsOneWidget);
 
-    expect(find.text('Produk atau harganya berubah.'), findsOneWidget);
-    expect(find.text('Total Rp80.000'), findsOneWidget);
-    expect(find.text('Kembalian Rp20.000'), findsOneWidget);
-    expect(shop.sales, isEmpty);
+    await tester.tap(find.byTooltip('Transaksi terbaru'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('belum terkirim ke server'), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+
+    shop.offline = false;
+    await tester.pump(const Duration(seconds: 31));
+    await tester.pumpAndSettle();
+    expect(shop.sales, hasLength(1));
+    expect(find.textContaining('belum terkirim'), findsNothing);
+    expect(find.textContaining('Belum terhubung'), findsNothing);
+    expect(find.text('Rp75.000, stok 0'), findsOneWidget);
   });
 }

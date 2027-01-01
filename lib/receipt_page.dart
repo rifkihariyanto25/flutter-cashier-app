@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'rupiah.dart';
 import 'sale.dart';
+import 'sale_queue.dart';
 import 'shop_api.dart';
 
 String formatSaleTime(BuildContext context, DateTime time) {
@@ -10,15 +11,20 @@ String formatSaleTime(BuildContext context, DateTime time) {
       '${format.formatTimeOfDay(TimeOfDay.fromDateTime(time), alwaysUse24HourFormat: true)}';
 }
 
+String pendingLabel(PendingSale pending) => switch (pending.rejection) {
+  final reason? => 'Ditolak server: $reason',
+  null => 'Tersimpan di HP, belum terkirim ke server.',
+};
+
 class ReceiptPage extends StatefulWidget {
   const ReceiptPage({
     super.key,
-    required this.api,
+    required this.queue,
     required this.sale,
     this.isNew = false,
   });
 
-  final ShopApi api;
+  final SaleQueue queue;
   final Sale sale;
   final bool isNew;
 
@@ -54,12 +60,17 @@ class _ReceiptPageState extends State<ReceiptPage> {
     if (sure != true || !mounted) return;
     setState(() => _sending = true);
     try {
-      final sale = await widget.api.cancelSale(_sale);
+      final sale = await widget.queue.cancel(_sale);
       if (mounted) setState(() => _sale = sale);
-    } on ApiException catch (e) {
+    } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(e.message)));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              e is ApiException ? e.message : 'Pembatalan gagal disimpan.',
+            ),
+          ),
+        );
       }
     } finally {
       if (mounted) setState(() => _sending = false);
@@ -93,6 +104,17 @@ class _ReceiptPageState extends State<ReceiptPage> {
               ],
               const SizedBox(height: 8),
               Text(formatSaleTime(context, _sale.time)),
+              ListenableBuilder(
+                listenable: widget.queue,
+                builder: (context, _) {
+                  final pending = widget.queue.find(_sale.code);
+                  if (pending == null) return const SizedBox.shrink();
+                  return Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: Text(pendingLabel(pending)),
+                  );
+                },
+              ),
               const Divider(height: 32),
               for (final item in _sale.items)
                 _Row(

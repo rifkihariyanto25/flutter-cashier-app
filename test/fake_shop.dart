@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:laci/sale_queue.dart';
 import 'package:laci/shop_api.dart';
 
 /// Answers like laravel-product-api, and remembers what was sent to it.
@@ -27,16 +28,25 @@ class FakeShop {
   final sales = <Map<String, dynamic>>[];
   final requests = <Map<String, dynamic>>[];
 
-  /// Replaces the answer to the next sale.
-  http.Response Function()? nextSale;
+  bool offline = false;
 
-  /// Records the next sale but loses the answer.
+  /// Handles the next sale but loses the answer.
   bool loseAnswer = false;
+
+  /// Refuses every sale with this message.
+  String? refusal;
+
+  /// Runs while the server is handling a sale.
+  void Function()? duringSale;
 
   ShopApi get api =>
       ShopApi(baseUrl: 'http://test', client: MockClient(_handle));
 
+  /// Opens the app's queue from what is saved on the device.
+  Future<SaleQueue> openQueue() => SaleQueue.open(api);
+
   Future<http.Response> _handle(http.Request request) async {
+    if (offline) throw http.ClientException('no connection');
     final path = request.url.path;
     if (path == '/api/product') return _json(products);
     if (path.endsWith('/cancel')) {
@@ -48,12 +58,12 @@ class FakeShop {
 
     final body = jsonDecode(request.body) as Map<String, dynamic>;
     requests.add(body);
-    if (nextSale case final answer?) {
-      nextSale = null;
-      return answer();
+    if (refusal case final message?) {
+      return http.Response(jsonEncode({'message': message}), 422);
     }
     final known = sales.where((s) => s['kode'] == body['kode']);
     if (known.isEmpty) sales.insert(0, _sale(body));
+    duringSale?.call();
     if (loseAnswer) {
       loseAnswer = false;
       throw http.ClientException('connection closed');
@@ -62,26 +72,23 @@ class FakeShop {
   }
 
   Map<String, dynamic> _sale(Map<String, dynamic> body) {
-    final items = [
-      for (final item in (body['items'] as List).cast<Map<String, dynamic>>())
-        {
-          'nama': products.firstWhere(
-            (p) => p['id'] == item['product_id'],
-          )['nama'],
-          'harga': '${item['harga']}',
-          'jumlah': item['jumlah'],
-        },
-    ];
+    final items = (body['items'] as List).cast<Map<String, dynamic>>();
+    for (final item in items) {
+      final product = products.firstWhere((p) => p['id'] == item['product_id']);
+      if (product['stok'] case final int stock) {
+        product['stok'] = stock - (item['jumlah'] as int);
+      }
+    }
     final total = items.fold<num>(
       0,
-      (sum, i) => sum + num.parse(i['harga'] as String) * (i['jumlah'] as int),
+      (sum, i) => sum + (i['harga'] as num) * (i['jumlah'] as int),
     );
     return {
       'kode': body['kode'],
       'total': total,
       'dibayar': body['dibayar'],
       'dibatalkan_pada': null,
-      'created_at': '2026-12-31T04:00:00.000000Z',
+      'waktu': body['waktu'],
       'items': items,
     };
   }

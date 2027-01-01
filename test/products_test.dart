@@ -3,6 +3,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:laci/main.dart';
 import 'package:laci/rupiah.dart';
+import 'package:laci/sale_queue.dart';
 import 'package:laci/shop_api.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -25,7 +26,7 @@ void main() {
   });
 
   testWidgets('shows, searches, and opens products', (tester) async {
-    await tester.pumpWidget(LaciApp(api: FakeShop().api));
+    await tester.pumpWidget(LaciApp(queue: FakeShop().openQueue()));
     await tester.pumpAndSettle();
 
     expect(find.text('Kopi Arabika'), findsOneWidget);
@@ -45,7 +46,7 @@ void main() {
       baseUrl: 'http://test',
       client: MockClient((_) async => http.Response('{}', 500)),
     );
-    await tester.pumpWidget(LaciApp(api: api));
+    await tester.pumpWidget(LaciApp(queue: SaleQueue.open(api)));
     await tester.pumpAndSettle();
 
     expect(find.text('Server mengembalikan kode 500.'), findsOneWidget);

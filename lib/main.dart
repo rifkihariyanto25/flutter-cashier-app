@@ -1,14 +1,18 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'cashier_page.dart';
+import 'sale_queue.dart';
 import 'shop_api.dart';
 
-void main() => runApp(LaciApp(api: ShopApi()));
+void main() {
+  WidgetsFlutterBinding.ensureInitialized();
+  runApp(LaciApp(queue: SaleQueue.open(ShopApi())));
+}
 
 class LaciApp extends StatelessWidget {
-  const LaciApp({super.key, required this.api});
+  const LaciApp({super.key, required this.queue});
 
-  final ShopApi api;
+  final Future<SaleQueue> queue;
 
   @override
   Widget build(BuildContext context) {
@@ -18,7 +22,26 @@ class LaciApp extends StatelessWidget {
       theme: ThemeData(colorSchemeSeed: Colors.teal),
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
       supportedLocales: const [Locale('id')],
-      home: CashierPage(api: api),
+      home: FutureBuilder(
+        future: queue,
+        builder: (context, snapshot) {
+          if (snapshot.data case final queue?) return CashierPage(queue: queue);
+          return Scaffold(
+            body: Center(
+              child: snapshot.hasError
+                  ? const Padding(
+                      padding: EdgeInsets.all(24),
+                      child: Text(
+                        'Transaksi yang tersimpan di HP ini tidak bisa dibaca. '
+                        'Datanya tidak dihapus. Tutup aplikasi, lalu buka lagi.',
+                        textAlign: TextAlign.center,
+                      ),
+                    )
+                  : const CircularProgressIndicator(),
+            ),
+          );
+        },
+      ),
     );
   }
 }
