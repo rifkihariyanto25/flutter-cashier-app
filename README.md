@@ -2,7 +2,7 @@
 
 A cashier app for small shops, built with Flutter. Products and sales are stored by a Laravel REST API, [laravel-product-api](https://github.com/rifkihariyanto25/laravel-product-api).
 
-The app is in progress. Sales reports and receipts come next, followed by a new design.
+The app is in progress. A new design comes next.
 
 ## Features
 
@@ -11,7 +11,10 @@ The app is in progress. Sales reports and receipts come next, followed by a new 
 - The total and the change are worked out, and a payment that is too low is refused
 - A warning when the cart holds more than the counted stock
 - Selling works without an internet connection, once the products have been loaded
-- The latest 50 sales, each of which can be cancelled; cancelling returns the stock
+- A report for today, the last 7 days, or dates you pick: revenue, number of sales, and the five best sellers
+- A list of products with a stock of 5 or less
+- The sales of that period, each of which can be cancelled; cancelling returns the stock
+- Receipts sent through WhatsApp, with the name of the shop
 
 ### Selling without internet
 
@@ -23,7 +26,7 @@ Every sale is saved on the phone first and then sent to the server. Waiting sale
 - A sale that the server refuses stays on the phone with the reason.
 - Uninstalling the app or clearing its data deletes sales that were not sent yet.
 
-Without a connection, product photos and sales that were already sent are not shown.
+Without a connection, product photos and reports are not shown. Sales that wait on a phone are not in the report until they are sent. The report shows revenue, not profit, because cost prices are not recorded.
 
 There is no login: anyone with the app and access to the server can record and cancel sales.
 
@@ -33,6 +36,7 @@ There is no login: anyone with the app and access to the server can record and c
 - `material_ui`
 - `http`
 - `shared_preferences`
+- `url_launcher`
 
 ## Getting Started
 
@@ -57,4 +61,4 @@ Run the tests with `flutter test`. GitHub Actions runs them on every push and bu
 
 ## API
 
-The app uses `GET /api/product`, `GET /api/sales`, `POST /api/sales`, and `POST /api/sales/{kode}/cancel`. They are described in the [backend README](https://github.com/rifkihariyanto25/laravel-product-api#sales-api).
+The app uses `GET /api/product`, `GET /api/report`, `GET /api/sales`, `POST /api/sales`, and `POST /api/sales/{kode}/cancel`. They are described in the [backend README](https://github.com/rifkihariyanto25/laravel-product-api#sales-api).
