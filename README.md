@@ -2,6 +2,8 @@
 
 A cashier app for small shops, built with Flutter. Products and sales are stored by a Laravel REST API, [laravel-product-api](https://github.com/rifkihariyanto25/laravel-product-api).
 
+Get the Android APK from the [releases](https://github.com/rifkihariyanto25/flutter-product-list/releases). After installing it, tap **Atur server** and enter the address and password of your server, which you can set up with the [hosting guide](https://github.com/rifkihariyanto25/laravel-product-api/blob/main/docs/hosting.md) (in Indonesian).
+
 | Cashier | Payment | Receipt | Report | Dark mode |
 | --- | --- | --- | --- | --- |
 | ![Products with the cart below](docs/screenshots/kasir.png) | ![Total, keypad, and change](docs/screenshots/bayar.png) | ![Change split into notes and coins](docs/screenshots/struk.png) | ![Revenue, best sellers, and low stock](docs/screenshots/laporan.png) | ![Products in dark mode](docs/screenshots/kasir-gelap.png) |
@@ -33,7 +35,7 @@ Every sale is saved on the phone first and then sent to the server. Waiting sale
 
 Without a connection, product photos and reports are not shown. Sales that wait on a phone are not in the report until they are sent. The report shows revenue, not profit, because cost prices are not recorded.
 
-There is no login: anyone with the app and access to the server can record and cancel sales.
+There are no user accounts. The server can require one shop password, which the app sends with every request. It is stored on the phone without extra encryption.
 
 ## Tech Stack
 
@@ -54,15 +56,24 @@ flutter pub get
 flutter run
 ```
 
-The default API address is `http://10.0.2.2:8000` on the Android emulator and `http://localhost:8000` elsewhere. On a physical phone, start the backend with `php artisan serve --host=0.0.0.0` and pass your computer's address:
-
-```bash
-flutter run --dart-define=API_URL=http://192.168.1.10:8000
-```
+In a debug build, the default API address is `http://10.0.2.2:8000` on the Android emulator and `http://localhost:8000` elsewhere. A release build has none. To change it, open the report and tap the cloud button, or pass `--dart-define=API_URL=...` when building. For a physical phone, start the backend with `php artisan serve --host=0.0.0.0` and enter your computer's address, for example `192.168.1.10:8000`.
 
 Product photos need `php artisan storage:link` on the backend. In a web build, the browser may block photos because of CORS.
 
-Run the tests with `flutter test`. GitHub Actions runs them on every push and builds an Android APK, which is attached to each run as `laci-apk`. That APK uses the emulator address, so to install it on a phone, build it yourself with the `API_URL` option above.
+Run the tests with `flutter test`. GitHub Actions runs them on every push and builds an Android APK, which is attached to each run as `laci-apk`.
+
+### Publishing a release
+
+Run the Release workflow from the Actions tab. It builds the APK and publishes it with `docs/release-notes.md`.
+
+Android only installs an update that is signed with the same key as the installed app. Create that key once, before the first release:
+
+```bash
+keytool -genkeypair -keystore laci.jks -alias laci -keyalg RSA -keysize 2048 -validity 10000
+base64 -w0 laci.jks > laci.txt   # on macOS: base64 -i laci.jks -o laci.txt
+```
+
+Then add two repository secrets under Settings > Secrets and variables > Actions: `KEYSTORE_BASE64` with the contents of `laci.txt`, and `KEYSTORE_PASSWORD` with the password you chose. Keep a copy of `laci.jks` somewhere safe, and never commit it. Without these secrets the workflow signs with a temporary key and says so in the release notes.
 
 ## API
 
