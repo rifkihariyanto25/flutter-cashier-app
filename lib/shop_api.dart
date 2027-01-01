@@ -44,7 +44,11 @@ class ShopApi {
     return 'http://localhost:8000';
   }
 
-  String imageUrl(String path) => '$baseUrl/storage/$path';
+  /// Null when the shop has no photo of this product.
+  String? photoOf(Product product) => switch (product.imagePath) {
+    final path? => '$baseUrl/storage/$path',
+    null => null,
+  };
 
   Future<List<Product>> fetchProducts() => _send(
     _client.get(_uri('product'), headers: _headers),
