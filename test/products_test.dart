@@ -1,7 +1,10 @@
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:laci/main.dart';
+import 'package:laci/product_image.dart';
 import 'package:laci/rupiah.dart';
 import 'package:laci/sale_queue.dart';
 import 'package:laci/shop_api.dart';
@@ -16,13 +19,24 @@ void main() {
     expect(formatRupiah(12500.5), 'Rp12.500,50');
   });
 
-  test('adds separators while typing', () {
-    String type(String text) => const ThousandsFormatter()
-        .formatEditUpdate(TextEditingValue.empty, TextEditingValue(text: text))
-        .text;
-    expect(type('50000'), '50.000');
-    expect(type('50.0001'), '500.001');
-    expect(type('abc'), '');
+  test('splits change into notes and coins', () {
+    String notes(num amount) =>
+        [for (final note in notesFor(amount)) '${note.count}x${note.value}']
+            .join(' ');
+    expect(notes(42500), '2x20000 1x2000 1x500');
+    expect(notes(37499.5), '1x20000 1x10000 1x5000 1x2000 2x200');
+    expect(notes(0), '');
+  });
+
+  test('finds a picture for a product name', () {
+    String picture(String name) =>
+        productPicture(name).split('/').last.split('.').first;
+    expect(picture('Mi Goreng Rasa Ayam'), 'mi');
+    expect(picture('MINYAK GORENG 1L'), 'toples');
+    expect(picture('Kamiri bubuk'), 'paket');
+    for (final name in [...pictureWords.keys, 'paket']) {
+      expect(File('assets/produk/$name.webp').existsSync(), isTrue);
+    }
   });
 
   testWidgets('shows, searches, and opens products', (tester) async {
@@ -30,13 +44,13 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Kopi Arabika'), findsOneWidget);
-    expect(find.text('Rp75.000, stok 1, menipis'), findsOneWidget);
+    expect(find.text('sisa 1'), findsOneWidget);
 
     await tester.enterText(find.byType(TextField), 'teh');
     await tester.pump();
     expect(find.text('Kopi Arabika'), findsNothing);
 
-    await tester.tap(find.byTooltip('Lihat detail Teh Hijau'));
+    await tester.longPress(find.text('Teh Hijau'));
     await tester.pumpAndSettle();
     expect(find.text('Tidak ada deskripsi.'), findsOneWidget);
   });

@@ -54,21 +54,32 @@ void main() {
         scrollable: find.byType(Scrollable).last,
       );
       await tapText(tester, 'Teh Hijau');
-      await tapText(tester, 'Bayar 3 barang, Rp162.500,50');
+      expect(find.text('3 barang'), findsOneWidget);
+      expect(find.text('Rp162.500,50'), findsOneWidget);
+      await tapText(tester, 'Bayar');
 
-      expect(find.textContaining('Melebihi stok tercatat (1)'), findsOneWidget);
-      await tester.ensureVisible(find.byType(TextField));
-      await tester.enterText(find.byType(TextField), '150000');
-      await tester.pump();
-      expect(find.text('Kurang Rp12.500,50'), findsOneWidget);
+      expect(find.textContaining('melebihi stok tercatat (1)'), findsOneWidget);
+      for (final key in ['000', '1', '5', '0', '000']) {
+        await tapText(tester, key);
+      }
+      expect(find.text('Rp150.000'), findsOneWidget);
+      expect(find.text('Kurang'), findsOneWidget);
+      expect(find.text('Rp12.500,50'), findsOneWidget);
       final finish = find.widgetWithText(FilledButton, 'Selesaikan');
       expect(tester.widget<FilledButton>(finish).onPressed, isNull);
 
-      await tester.enterText(find.byType(TextField), '200000');
+      await tapText(tester, '165.000');
+      expect(find.text('Rp2.499,50'), findsOneWidget);
+      final backspace = find.byIcon(Icons.backspace_outlined);
+      await tester.ensureVisible(backspace);
+      await tester.tap(backspace);
       await tester.pump();
+      expect(find.text('Rp16.500'), findsOneWidget);
+      await tapText(tester, '200.000');
       await tapText(tester, 'Selesaikan');
       expect(shop.requests.single['dibayar'], 200000);
       expect(find.text('Rp37.499,50'), findsOneWidget);
+      expect(find.bySemanticsLabel('1 lembar Rp20.000'), findsOneWidget);
 
       await tapText(tester, 'Transaksi baru');
       expect(find.textContaining('Bayar'), findsNothing);
@@ -105,10 +116,10 @@ void main() {
     shop.offline = true;
     await open(tester, shop);
     expect(find.textContaining('Belum terhubung. Produk dari'), findsOneWidget);
-    expect(find.text('Rp75.000, stok 1, menipis'), findsOneWidget);
+    expect(find.text('sisa 1'), findsOneWidget);
 
     await tapText(tester, 'Kopi Arabika');
-    await tapText(tester, 'Bayar 1 barang, Rp75.000');
+    await tapText(tester, 'Bayar');
     await tapText(tester, 'Uang pas');
     await tapText(tester, 'Selesaikan');
     expect(
@@ -117,7 +128,7 @@ void main() {
     );
     await tapText(tester, 'Transaksi baru');
     expect(find.textContaining('1 transaksi belum terkirim'), findsOneWidget);
-    expect(find.text('Rp75.000, stok 0, menipis'), findsOneWidget);
+    expect(find.text('habis'), findsOneWidget);
 
     await tester.tap(find.byTooltip('Laporan dan transaksi'));
     await tester.pumpAndSettle();
@@ -136,6 +147,6 @@ void main() {
     expect(shop.sales, hasLength(1));
     expect(find.textContaining('belum terkirim'), findsNothing);
     expect(find.textContaining('Belum terhubung'), findsNothing);
-    expect(find.text('Rp75.000, stok 0, menipis'), findsOneWidget);
+    expect(find.text('habis'), findsOneWidget);
   });
 }
