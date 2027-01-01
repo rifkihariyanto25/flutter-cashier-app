@@ -13,7 +13,7 @@ class ProductApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Daftar Produk',
+      title: 'Laci',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(colorSchemeSeed: Colors.teal),
       home: ProductListPage(api: api),

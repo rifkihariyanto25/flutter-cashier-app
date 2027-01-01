@@ -4,9 +4,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'package:tugastigabelas/main.dart';
-import 'package:tugastigabelas/product.dart';
-import 'package:tugastigabelas/product_api.dart';
+import 'package:laci/main.dart';
+import 'package:laci/product.dart';
+import 'package:laci/product_api.dart';
 
 // Same shape as the response of laravel-product-api.
 const _body = {

@@ -89,13 +89,13 @@ BEGIN
     BEGIN
         BLOCK "040904e4"
         BEGIN
-            VALUE "CompanyName", "com.example" "\0"
-            VALUE "FileDescription", "tugastigabelas" "\0"
+            VALUE "CompanyName", "Rifki Aditya Hariyanto" "\0"
+            VALUE "FileDescription", "Laci" "\0"
             VALUE "FileVersion", VERSION_AS_STRING "\0"
-            VALUE "InternalName", "tugastigabelas" "\0"
-            VALUE "LegalCopyright", "Copyright (C) 2025 com.example. All rights reserved." "\0"
-            VALUE "OriginalFilename", "tugastigabelas.exe" "\0"
-            VALUE "ProductName", "tugastigabelas" "\0"
+            VALUE "InternalName", "laci" "\0"
+            VALUE "LegalCopyright", "Copyright (C) 2025 Rifki Aditya Hariyanto. All rights reserved." "\0"
+            VALUE "OriginalFilename", "laci.exe" "\0"
+            VALUE "ProductName", "Laci" "\0"
             VALUE "ProductVersion", VERSION_AS_STRING "\0"
         END
     END

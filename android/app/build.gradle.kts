@@ -5,7 +5,7 @@ plugins {
 }
 
 android {
-    namespace = "com.example.tugastigabelas"
+    namespace = "com.rifkihariyanto.laci"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
 
@@ -15,7 +15,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.example.tugastigabelas"
+        applicationId = "com.rifkihariyanto.laci"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion

@@ -1,4 +1,4 @@
-package com.example.tugastigabelas;
+package com.rifkihariyanto.laci;
 
 import io.flutter.embedding.android.FlutterActivity;
 
