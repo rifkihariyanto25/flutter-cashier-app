@@ -1,15 +1,35 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import 'rupiah.dart';
 import 'sale.dart';
 import 'sale_queue.dart';
 import 'shop_api.dart';
+import 'shop_name.dart';
 
 String formatSaleTime(BuildContext context, DateTime time) {
   final format = MaterialLocalizations.of(context);
   return '${format.formatShortDate(time)}, '
       '${format.formatTimeOfDay(TimeOfDay.fromDateTime(time), alwaysUse24HourFormat: true)}';
 }
+
+/// The receipt as a chat message. [time] is already formatted.
+String receiptText(Sale sale, {required String time, String shopName = ''}) => [
+  if (shopName.isNotEmpty) '*$shopName*',
+  time,
+  '',
+  for (final item in sale.items) ...[
+    item.name,
+    '${item.quantity} x ${formatRupiah(item.price)} = '
+        '${formatRupiah(item.price * item.quantity)}',
+  ],
+  '',
+  '*Total ${formatRupiah(sale.total)}*',
+  'Uang diterima ${formatRupiah(sale.paid)}',
+  'Kembalian ${formatRupiah(sale.change)}',
+  '',
+  'Terima kasih.',
+].join('\n');
 
 String pendingLabel(PendingSale pending) => switch (pending.rejection) {
   final reason? => 'Ditolak server: $reason',
@@ -35,6 +55,33 @@ class ReceiptPage extends StatefulWidget {
 class _ReceiptPageState extends State<ReceiptPage> {
   late Sale _sale = widget.sale;
   bool _sending = false;
+
+  Future<void> _share() async {
+    final shopName =
+        await loadShopName() ?? (mounted ? await askShopName(context) : null);
+    if (shopName == null || !mounted) return;
+    final text = receiptText(
+      _sale,
+      time: formatSaleTime(context, _sale.time),
+      shopName: shopName,
+    );
+    final messenger = ScaffoldMessenger.of(context);
+    var opened = false;
+    try {
+      // Not queryParameters: WhatsApp shows its "+" for spaces as plus signs
+      opened = await launchUrl(
+        Uri.parse('https://wa.me/?text=${Uri.encodeComponent(text)}'),
+        mode: LaunchMode.externalApplication,
+      );
+    } catch (_) {
+      // Reported below, the same as when nothing could open it
+    }
+    if (!opened) {
+      messenger.showSnackBar(
+        const SnackBar(content: Text('WhatsApp tidak bisa dibuka.')),
+      );
+    }
+  }
 
   Future<void> _cancel() async {
     final sure = await showDialog<bool>(
@@ -133,13 +180,23 @@ class _ReceiptPageState extends State<ReceiptPage> {
                   ),
                   child: const Text('Transaksi baru'),
                 ),
-              if (!_sale.cancelled)
+              if (!_sale.cancelled) ...[
+                const SizedBox(height: 8),
+                OutlinedButton(
+                  onPressed: _sending ? null : _share,
+                  style: OutlinedButton.styleFrom(
+                    padding: const EdgeInsets.all(16),
+                  ),
+                  child: const Text('Kirim struk lewat WhatsApp'),
+                ),
+                const SizedBox(height: 8),
                 TextButton(
                   onPressed: _sending ? null : _cancel,
                   child: Text(
                     _sending ? 'Membatalkan...' : 'Batalkan transaksi',
                   ),
                 ),
+              ],
             ],
           ),
         ),
