@@ -34,6 +34,7 @@ class _ReceiptPageState extends State<ReceiptPage> {
     final sure = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
+        scrollable: true,
         title: const Text('Batalkan transaksi ini?'),
         content: const Text(
           'Stoknya dikembalikan. Transaksi tetap terlihat sebagai dibatalkan.',

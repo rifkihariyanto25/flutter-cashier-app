@@ -94,7 +94,7 @@ void main() {
       await tapText(tester, 'Batalkan transaksi');
       await tapText(tester, 'Ya, batalkan');
       expect(find.text('Transaksi dibatalkan'), findsOneWidget);
-      await tester.pageBack();
+      await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
       expect(find.text('Dibatalkan'), findsOneWidget);
     });
