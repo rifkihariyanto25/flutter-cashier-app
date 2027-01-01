@@ -2,12 +2,16 @@
 
 A cashier app for small shops, built with Flutter. Products and sales are stored by a Laravel REST API, [laravel-product-api](https://github.com/rifkihariyanto25/laravel-product-api).
 
-The app is in progress. A new design comes next.
+| Cashier | Payment | Receipt | Report | Dark mode |
+| --- | --- | --- | --- | --- |
+| ![Products with the cart below](docs/screenshots/kasir.png) | ![Total, keypad, and change](docs/screenshots/bayar.png) | ![Change split into notes and coins](docs/screenshots/struk.png) | ![Revenue, best sellers, and low stock](docs/screenshots/laporan.png) | ![Products in dark mode](docs/screenshots/kasir-gelap.png) |
 
 ## Features
 
-- Product list with photo, price, and stock, with search by name
-- Tap products to fill the cart, then change the quantities
+- Products as colored tiles with your own photo, or a drawing chosen from the product name, with search by name
+- Tap a product to add one, hold it to see the details
+- A keypad for the money received, with the likely amounts as shortcuts
+- The change is split into the notes and coins to hand over
 - The total and the change are worked out, and a payment that is too low is refused
 - A warning when the cart holds more than the counted stock
 - Selling works without an internet connection, once the products have been loaded
@@ -15,6 +19,7 @@ The app is in progress. A new design comes next.
 - A list of products with a stock of 5 or less
 - The sales of that period, each of which can be cancelled; cancelling returns the stock
 - Receipts sent through WhatsApp, with the name of the shop
+- Light and dark mode, following the phone, and room for large text
 
 ### Selling without internet
 
@@ -62,3 +67,10 @@ Run the tests with `flutter test`. GitHub Actions runs them on every push and bu
 ## API
 
 The app uses `GET /api/product`, `GET /api/report`, `GET /api/sales`, `POST /api/sales`, and `POST /api/sales/{kode}/cancel`. They are described in the [backend README](https://github.com/rifkihariyanto25/laravel-product-api#sales-api).
+
+## Credits
+
+- Product drawings: [Fluent Emoji](https://github.com/microsoft/fluentui-emoji) by Microsoft, MIT License
+- Typeface: [Bricolage Grotesque](https://github.com/ateliertriay/bricolage) by Atelier Triay, SIL Open Font License
+
+Both licenses are included next to the files in `assets`.
