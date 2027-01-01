@@ -1,5 +1,3 @@
-import 'package:flutter/services.dart';
-
 /// Formats a price as rupiah, for example 75000 becomes "Rp75.000".
 String formatRupiah(num price) {
   final parts = price.toStringAsFixed(2).split('.');
@@ -10,22 +8,27 @@ String formatRupiah(num price) {
   return parts[1] == '00' ? 'Rp$whole' : 'Rp$whole,${parts[1]}';
 }
 
-/// Adds thousands separators while typing, for example 50000 becomes 50.000.
-class ThousandsFormatter extends TextInputFormatter {
-  const ThousandsFormatter();
-
-  @override
-  TextEditingValue formatEditUpdate(
-    TextEditingValue oldValue,
-    TextEditingValue newValue,
-  ) {
-    final digits = newValue.text.replaceAll(RegExp(r'\D'), '');
-    if (digits.length > 12) return oldValue;
-    if (digits.isEmpty) return TextEditingValue.empty;
-    final text = formatRupiah(int.parse(digits)).substring(2);
-    return TextEditingValue(
-      text: text,
-      selection: TextSelection.collapsed(offset: text.length),
-    );
+/// The fewest notes and coins that make up [amount], largest first. Anything
+/// below Rp100 is left out.
+List<({int value, int count})> notesFor(num amount) {
+  var left = amount.floor();
+  final notes = <({int value, int count})>[];
+  for (final value in const [
+    100000,
+    50000,
+    20000,
+    10000,
+    5000,
+    2000,
+    1000,
+    500,
+    200,
+    100,
+  ]) {
+    if (left ~/ value case final count when count > 0) {
+      notes.add((value: value, count: count));
+      left %= value;
+    }
   }
+  return notes;
 }

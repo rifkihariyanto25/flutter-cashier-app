@@ -12,22 +12,27 @@ class QuantityStepper extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final quantity = cart.quantityOf(product);
+    final style = IconButton.styleFrom(
+      backgroundColor: Theme.of(context).colorScheme.surfaceContainerHigh,
+    );
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
         IconButton(
           onPressed: () => cart.setQuantity(product, quantity - 1),
-          icon: const Icon(Icons.remove_circle_outline),
+          style: style,
+          icon: const Icon(Icons.remove_rounded),
           tooltip: 'Kurangi ${product.name}',
         ),
         Text(
-          '$quantity',
+          ' $quantity ',
           semanticsLabel: 'Jumlah $quantity',
           style: Theme.of(context).textTheme.titleMedium,
         ),
         IconButton(
           onPressed: () => cart.setQuantity(product, quantity + 1),
-          icon: const Icon(Icons.add_circle_outline),
+          style: style,
+          icon: const Icon(Icons.add_rounded),
           tooltip: 'Tambah ${product.name}',
         ),
       ],
