@@ -54,7 +54,15 @@ class FakeShop {
       sale['dibatalkan_pada'] = '2026-12-31T05:00:00.000000Z';
       return _json(sale);
     }
-    if (request.method == 'GET') return _json(sales);
+    if (request.method == 'GET') {
+      final from = DateTime.parse(request.url.queryParameters['dari']!);
+      final until = DateTime.parse(request.url.queryParameters['sampai']!);
+      final found = sales.where((sale) {
+        final time = DateTime.parse(sale['waktu'] as String);
+        return !time.isBefore(from) && time.isBefore(until);
+      }).toList();
+      return _json(path == '/api/report' ? _report(found) : found);
+    }
 
     final body = jsonDecode(request.body) as Map<String, dynamic>;
     requests.add(body);
@@ -69,6 +77,19 @@ class FakeShop {
       throw http.ClientException('connection closed');
     }
     return _json(sales.firstWhere((s) => s['kode'] == body['kode']), 201);
+  }
+
+  Map<String, dynamic> _report(List<Map<String, dynamic>> found) {
+    final valid = found.where((s) => s['dibatalkan_pada'] == null);
+    return {
+      'omzet': valid.fold<num>(0, (sum, s) => sum + (s['total'] as num)),
+      'transaksi': valid.length,
+      'terlaris': [
+        for (final sale in valid)
+          for (final item in sale['items'] as List)
+            {'nama': item['nama'], 'jumlah': item['jumlah']},
+      ],
+    };
   }
 
   Map<String, dynamic> _sale(Map<String, dynamic> body) {

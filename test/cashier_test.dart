@@ -73,9 +73,19 @@ void main() {
       await tapText(tester, 'Transaksi baru');
       expect(find.textContaining('Bayar'), findsNothing);
 
-      await tester.tap(find.byTooltip('Transaksi terbaru'));
+      await tester.tap(find.byTooltip('Laporan dan transaksi'));
       await tester.pumpAndSettle();
-      await tapText(tester, 'Rp162.500,50');
+      expect(find.text('Omzet'), findsOneWidget);
+      final entry = find.widgetWithText(ListTile, 'Rp162.500,50');
+      await tester.scrollUntilVisible(
+        entry,
+        100,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.ensureVisible(entry);
+      await tester.pumpAndSettle();
+      await tester.tap(entry);
+      await tester.pumpAndSettle();
       await tapText(tester, 'Batalkan transaksi');
       await tapText(tester, 'Ya, batalkan');
       expect(find.text('Transaksi dibatalkan'), findsOneWidget);
@@ -95,7 +105,7 @@ void main() {
     shop.offline = true;
     await open(tester, shop);
     expect(find.textContaining('Belum terhubung. Produk dari'), findsOneWidget);
-    expect(find.text('Rp75.000, stok 1'), findsOneWidget);
+    expect(find.text('Rp75.000, stok 1, menipis'), findsOneWidget);
 
     await tapText(tester, 'Kopi Arabika');
     await tapText(tester, 'Bayar 1 barang, Rp75.000');
@@ -107,11 +117,16 @@ void main() {
     );
     await tapText(tester, 'Transaksi baru');
     expect(find.textContaining('1 transaksi belum terkirim'), findsOneWidget);
-    expect(find.text('Rp75.000, stok 0'), findsOneWidget);
+    expect(find.text('Rp75.000, stok 0, menipis'), findsOneWidget);
 
-    await tester.tap(find.byTooltip('Transaksi terbaru'));
+    await tester.tap(find.byTooltip('Laporan dan transaksi'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('belum terkirim ke server'), findsOneWidget);
+    expect(find.textContaining('Laporan membutuhkan koneksi'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.textContaining('belum terkirim ke server'),
+      100,
+      scrollable: find.byType(Scrollable).first,
+    );
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
 
@@ -121,6 +136,6 @@ void main() {
     expect(shop.sales, hasLength(1));
     expect(find.textContaining('belum terkirim'), findsNothing);
     expect(find.textContaining('Belum terhubung'), findsNothing);
-    expect(find.text('Rp75.000, stok 0'), findsOneWidget);
+    expect(find.text('Rp75.000, stok 0, menipis'), findsOneWidget);
   });
 }

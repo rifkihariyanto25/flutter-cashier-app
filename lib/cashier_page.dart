@@ -10,9 +10,9 @@ import 'product_detail_page.dart';
 import 'product_image.dart';
 import 'quantity_stepper.dart';
 import 'receipt_page.dart';
+import 'report_page.dart';
 import 'rupiah.dart';
 import 'sale_queue.dart';
-import 'sales_page.dart';
 import 'shop_api.dart';
 
 class CashierPage extends StatefulWidget {
@@ -125,9 +125,11 @@ class _CashierPageState extends State<CashierPage> {
         title: const Text('Kasir'),
         actions: [
           IconButton(
-            onPressed: () => _open(SalesPage(queue: widget.queue)),
-            icon: const Icon(Icons.receipt_long),
-            tooltip: 'Transaksi terbaru',
+            onPressed: () => _open(
+              ReportPage(queue: widget.queue, products: _products ?? const []),
+            ),
+            icon: const Icon(Icons.bar_chart),
+            tooltip: 'Laporan dan transaksi',
           ),
         ],
       ),
@@ -170,7 +172,7 @@ class _CashierPageState extends State<CashierPage> {
     final rejected = widget.queue.rejected;
     final lines = [
       if (rejected > 0)
-        '$rejected transaksi ditolak server. Buka daftar transaksi.',
+        '$rejected transaksi ditolak server. Buka laporan untuk melihatnya.',
       if (waiting > 0)
         '$waiting transaksi belum terkirim. Dikirim otomatis saat terhubung.',
       if (stale != null)
@@ -286,7 +288,8 @@ class _CashierPageState extends State<CashierPage> {
       subtitle: Text(
         stock == null
             ? formatRupiah(product.price)
-            : '${formatRupiah(product.price)}, stok $stock',
+            : '${formatRupiah(product.price)}, stok $stock'
+                  '${stock <= Product.lowStock ? ', menipis' : ''}',
       ),
       trailing: quantity == 0
           ? null

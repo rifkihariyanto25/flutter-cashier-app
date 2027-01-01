@@ -13,6 +13,9 @@ class Product {
   final String name;
   final num price;
 
+  /// At this stock or less, the product needs to be ordered again.
+  static const lowStock = 5;
+
   /// Null when the shop does not count this product.
   final int? stock;
   final String? description;

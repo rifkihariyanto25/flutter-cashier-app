@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
 import 'product.dart';
+import 'report.dart';
 import 'sale.dart';
 
 /// A failure with a message that can be shown to the user.
@@ -53,13 +54,26 @@ class ShopApi {
     ],
   );
 
-  Future<List<Sale>> fetchSales() => _send(
-    _client.get(_uri('sales'), headers: _headers),
+  /// The most sales that the server returns for one period.
+  static const maxSales = 200;
+
+  Future<List<Sale>> fetchSales(DateTime from, DateTime until) => _send(
+    _client.get(_uri('sales', _period(from, until)), headers: _headers),
     (data) => [
       for (final item in data as List)
         Sale.fromJson(item as Map<String, dynamic>),
     ],
   );
+
+  Future<Report> fetchReport(DateTime from, DateTime until) => _send(
+    _client.get(_uri('report', _period(from, until)), headers: _headers),
+    (data) => Report.fromJson(data as Map<String, dynamic>),
+  );
+
+  static Map<String, String> _period(DateTime from, DateTime until) => {
+    'dari': from.toUtc().toIso8601String(),
+    'sampai': until.toUtc().toIso8601String(),
+  };
 
   Future<Sale> recordSale(Sale sale) => _send(
     _client.post(_uri('sales'), headers: _headers, body: jsonEncode(sale)),
@@ -74,7 +88,8 @@ class ShopApi {
     'Content-Type': 'application/json',
   };
 
-  Uri _uri(String path) => Uri.parse('$baseUrl/api/$path');
+  Uri _uri(String path, [Map<String, String>? query]) =>
+      Uri.parse('$baseUrl/api/$path').replace(queryParameters: query);
 
   static Sale _sale(Object? data) =>
       Sale.fromJson(data as Map<String, dynamic>);

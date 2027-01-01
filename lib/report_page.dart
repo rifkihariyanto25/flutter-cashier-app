@@ -1,0 +1,291 @@
+import 'dart:async';
+
+import 'package:material_ui/material_ui.dart';
+
+import 'product.dart';
+import 'receipt_page.dart';
+import 'report.dart';
+import 'rupiah.dart';
+import 'sale.dart';
+import 'sale_queue.dart';
+import 'shop_api.dart';
+import 'shop_name.dart';
+
+class ReportPage extends StatefulWidget {
+  const ReportPage({super.key, required this.queue, required this.products});
+
+  final SaleQueue queue;
+  final List<Product> products;
+
+  @override
+  State<ReportPage> createState() => _ReportPageState();
+}
+
+class _ReportPageState extends State<ReportPage> {
+  /// First and last day, both included.
+  late DateTimeRange _days = _lastDays(1);
+  ({Report report, List<Sale> sales})? _data;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  static DateTimeRange _lastDays(int count) {
+    final now = DateTime.now();
+    return DateTimeRange(
+      start: DateTime(now.year, now.month, now.day - count + 1),
+      end: DateTime(now.year, now.month, now.day),
+    );
+  }
+
+  Future<void> _load() async {
+    final days = _days;
+    final end = DateTime(days.end.year, days.end.month, days.end.day + 1);
+    final api = widget.queue.api;
+    await widget.queue.send();
+    try {
+      final (report, sales) = await (
+        api.fetchReport(days.start, end),
+        api.fetchSales(days.start, end),
+      ).wait;
+      // Another period can be chosen while this one is still loading
+      if (!mounted || days != _days) return;
+      setState(() {
+        _data = (report: report, sales: sales);
+        _error = null;
+      });
+    } on ParallelWaitError<Object?, (AsyncError?, AsyncError?)> catch (e) {
+      if (!mounted || days != _days) return;
+      final error = (e.errors.$1 ?? e.errors.$2)?.error;
+      setState(
+        () => _error = error is ApiException
+            ? error.message
+            : 'Laporan tidak bisa dimuat.',
+      );
+    }
+  }
+
+  void _choose(DateTimeRange days) {
+    setState(() {
+      _days = days;
+      _data = null;
+      _error = null;
+    });
+    _load();
+  }
+
+  Future<void> _pickDays() async {
+    final today = _lastDays(1).end;
+    final picked = await showDateRangePicker(
+      context: context,
+      initialDateRange: _days,
+      firstDate: DateTime(2020),
+      lastDate: today,
+    );
+    if (picked != null) _choose(picked);
+  }
+
+  Future<void> _open(Sale sale) async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute<void>(
+        builder: (_) => ReceiptPage(queue: widget.queue, sale: sale),
+      ),
+    );
+    if (mounted) _load();
+  }
+
+  Future<void> _editShopName() async {
+    final current = await loadShopName();
+    if (mounted) await askShopName(context, current: current);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Laporan'),
+        actions: [
+          IconButton(
+            onPressed: _editShopName,
+            icon: const Icon(Icons.storefront),
+            tooltip: 'Nama toko di struk',
+          ),
+        ],
+      ),
+      body: SafeArea(
+        child: RefreshIndicator(
+          onRefresh: _load,
+          child: ListenableBuilder(
+            listenable: widget.queue,
+            builder: (context, _) => ListView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              children: [
+                _periods(),
+                ..._summary(),
+                ..._lowStock(),
+                ..._salesList(),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _periods() {
+    final format = MaterialLocalizations.of(context);
+    final today = _lastDays(1);
+    final week = _lastDays(7);
+    final custom = _days != today && _days != week;
+    final start = format.formatShortDate(_days.start);
+    final end = format.formatShortDate(_days.end);
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      child: Wrap(
+        spacing: 8,
+        children: [
+          ChoiceChip(
+            label: const Text('Hari ini'),
+            selected: _days == today,
+            onSelected: (_) => _choose(today),
+          ),
+          ChoiceChip(
+            label: const Text('7 hari'),
+            selected: _days == week,
+            onSelected: (_) => _choose(week),
+          ),
+          ChoiceChip(
+            label: Text(
+              !custom
+                  ? 'Pilih tanggal'
+                  : start == end
+                  ? start
+                  : '$start sampai $end',
+            ),
+            selected: custom,
+            onSelected: (_) => _pickDays(),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _heading(String text) => Padding(
+    padding: const EdgeInsets.fromLTRB(16, 24, 16, 4),
+    child: Semantics(
+      header: true,
+      child: Text(text, style: Theme.of(context).textTheme.titleMedium),
+    ),
+  );
+
+  Widget _line(String text) => Padding(
+    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+    child: Text(text),
+  );
+
+  List<Widget> _summary() {
+    if (_error case final error?) {
+      return [
+        Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            children: [
+              Text(
+                '$error Laporan membutuhkan koneksi ke server.',
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 16),
+              FilledButton(onPressed: _load, child: const Text('Coba lagi')),
+            ],
+          ),
+        ),
+      ];
+    }
+    final data = _data;
+    if (data == null) {
+      return const [
+        Padding(
+          padding: EdgeInsets.all(32),
+          child: Center(child: CircularProgressIndicator()),
+        ),
+      ];
+    }
+    final report = data.report;
+    final waiting = widget.queue.waiting;
+    return [
+      _heading('Omzet'),
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        child: Text(
+          formatRupiah(report.revenue),
+          style: Theme.of(context).textTheme.headlineMedium,
+        ),
+      ),
+      _line('${report.saleCount} transaksi, tidak termasuk yang dibatalkan.'),
+      if (waiting > 0)
+        _line(
+          '$waiting transaksi di HP ini belum terkirim dan belum dihitung.',
+        ),
+      if (report.bestSellers.isNotEmpty) ...[
+        _heading('Produk terlaris'),
+        for (final item in report.bestSellers)
+          _line('${item.name}, ${item.quantity} terjual'),
+      ],
+    ];
+  }
+
+  List<Widget> _lowStock() {
+    final low = [
+      for (final product in widget.products)
+        if (widget.queue.stockOf(product) case final stock?
+            when stock <= Product.lowStock)
+          (name: product.name, stock: stock),
+    ]..sort((a, b) => a.stock.compareTo(b.stock));
+    if (low.isEmpty) return const [];
+    return [
+      _heading('Stok menipis'),
+      for (final item in low) _line('${item.name}, sisa ${item.stock}'),
+    ];
+  }
+
+  List<Widget> _salesList() {
+    final pending = widget.queue.pending;
+    final sales = [
+      for (final sale in _data?.sales ?? const <Sale>[])
+        if (widget.queue.find(sale.code) == null) sale,
+    ];
+    if (_data == null && pending.isEmpty) return const [];
+    return [
+      _heading('Transaksi'),
+      for (final item in pending) _tile(item.sale, note: pendingLabel(item)),
+      for (final sale in sales) _tile(sale),
+      if (pending.isEmpty && sales.isEmpty)
+        _line('Belum ada transaksi pada periode ini.'),
+      if (_data?.sales.length == ShopApi.maxSales)
+        _line('Hanya ${ShopApi.maxSales} transaksi terbaru yang ditampilkan.'),
+    ];
+  }
+
+  Widget _tile(Sale sale, {String? note}) {
+    return ListTile(
+      onTap: () => _open(sale),
+      title: Text(formatRupiah(sale.total)),
+      subtitle: Text(
+        [
+          formatSaleTime(context, sale.time),
+          sale.items.map((i) => '${i.quantity} ${i.name}').join(', '),
+          ?note,
+        ].join('\n'),
+      ),
+      trailing: sale.cancelled ? const Text('Dibatalkan') : null,
+      shape: Border(
+        bottom: BorderSide(color: Theme.of(context).colorScheme.outlineVariant),
+      ),
+    );
+  }
+}

@@ -30,7 +30,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Kopi Arabika'), findsOneWidget);
-    expect(find.text('Rp75.000, stok 1'), findsOneWidget);
+    expect(find.text('Rp75.000, stok 1, menipis'), findsOneWidget);
 
     await tester.enterText(find.byType(TextField), 'teh');
     await tester.pump();
