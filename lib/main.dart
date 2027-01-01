@@ -1,14 +1,14 @@
 import 'package:material_ui/material_ui.dart';
 
-import 'product_api.dart';
-import 'product_list_page.dart';
+import 'cashier_page.dart';
+import 'shop_api.dart';
 
-void main() => runApp(ProductApp(api: ProductApi()));
+void main() => runApp(LaciApp(api: ShopApi()));
 
-class ProductApp extends StatelessWidget {
-  const ProductApp({super.key, required this.api});
+class LaciApp extends StatelessWidget {
+  const LaciApp({super.key, required this.api});
 
-  final ProductApi api;
+  final ShopApi api;
 
   @override
   Widget build(BuildContext context) {
@@ -16,7 +16,9 @@ class ProductApp extends StatelessWidget {
       title: 'Laci',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(colorSchemeSeed: Colors.teal),
-      home: ProductListPage(api: api),
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
+      supportedLocales: const [Locale('id')],
+      home: CashierPage(api: api),
     );
   }
 }

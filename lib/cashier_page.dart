@@ -1,20 +1,26 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'cart.dart';
+import 'checkout_page.dart';
 import 'product.dart';
-import 'product_api.dart';
 import 'product_detail_page.dart';
 import 'product_image.dart';
+import 'quantity_stepper.dart';
+import 'rupiah.dart';
+import 'sales_page.dart';
+import 'shop_api.dart';
 
-class ProductListPage extends StatefulWidget {
-  const ProductListPage({super.key, required this.api});
+class CashierPage extends StatefulWidget {
+  const CashierPage({super.key, required this.api});
 
-  final ProductApi api;
+  final ShopApi api;
 
   @override
-  State<ProductListPage> createState() => _ProductListPageState();
+  State<CashierPage> createState() => _CashierPageState();
 }
 
-class _ProductListPageState extends State<ProductListPage> {
+class _CashierPageState extends State<CashierPage> {
+  final _cart = Cart();
   List<Product>? _products;
   String? _error;
   String _query = '';
@@ -25,6 +31,12 @@ class _ProductListPageState extends State<ProductListPage> {
     _load();
   }
 
+  @override
+  void dispose() {
+    _cart.dispose();
+    super.dispose();
+  }
+
   Future<void> _load() async {
     try {
       final products = await widget.api.fetchProducts();
@@ -33,6 +45,7 @@ class _ProductListPageState extends State<ProductListPage> {
         _products = products;
         _error = null;
       });
+      _cart.refresh(products);
     } on ApiException catch (e) {
       if (!mounted) return;
       setState(() => _error = e.message);
@@ -49,11 +62,66 @@ class _ProductListPageState extends State<ProductListPage> {
     _load();
   }
 
+  Future<void> _checkOut() async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute<void>(
+        builder: (_) =>
+            CheckoutPage(api: widget.api, cart: _cart, onReload: _load),
+      ),
+    );
+    _load();
+  }
+
+  Future<void> _openSales() async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute<void>(builder: (_) => SalesPage(api: widget.api)),
+    );
+    _load();
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Daftar Produk')),
-      body: SafeArea(child: _body()),
+      appBar: AppBar(
+        title: const Text('Kasir'),
+        actions: [
+          IconButton(
+            onPressed: _openSales,
+            icon: const Icon(Icons.receipt_long),
+            tooltip: 'Transaksi terbaru',
+          ),
+        ],
+      ),
+      body: SafeArea(
+        child: ListenableBuilder(
+          listenable: _cart,
+          builder: (context, _) => Column(
+            children: [
+              Expanded(child: _body()),
+              if (!_cart.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: SizedBox(
+                    width: double.infinity,
+                    child: FilledButton(
+                      onPressed: _checkOut,
+                      style: FilledButton.styleFrom(
+                        padding: const EdgeInsets.all(16),
+                      ),
+                      child: Text(
+                        'Bayar ${_cart.count} barang, '
+                        '${formatRupiah(_cart.total)}',
+                        textAlign: TextAlign.center,
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 
@@ -131,17 +199,32 @@ class _ProductListPageState extends State<ProductListPage> {
         ? null
         : widget.api.imageUrl(product.imagePath!);
 
+    final quantity = _cart.quantityOf(product);
+    final stock = product.stock;
     return ListTile(
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-      leading: ProductImage(url: url, size: 56),
-      title: Text(product.name),
-      subtitle: Text(formatRupiah(product.price)),
-      onTap: () => Navigator.of(context).push(
-        MaterialPageRoute<void>(
-          builder: (context) =>
-              ProductDetailPage(product: product, imageUrl: url),
+      leading: Tooltip(
+        message: 'Lihat detail ${product.name}',
+        child: InkWell(
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (context) =>
+                  ProductDetailPage(product: product, imageUrl: url),
+            ),
+          ),
+          child: ProductImage(url: url, size: 56),
         ),
       ),
+      title: Text(product.name),
+      subtitle: Text(
+        stock == null
+            ? formatRupiah(product.price)
+            : '${formatRupiah(product.price)}, stok $stock',
+      ),
+      trailing: quantity == 0
+          ? null
+          : QuantityStepper(cart: _cart, product: product),
+      onTap: () => _cart.setQuantity(product, quantity + 1),
     );
   }
 }

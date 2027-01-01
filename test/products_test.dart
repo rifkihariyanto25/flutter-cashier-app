@@ -1,40 +1,13 @@
-import 'dart:convert';
-
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:laci/main.dart';
-import 'package:laci/product.dart';
-import 'package:laci/product_api.dart';
+import 'package:laci/rupiah.dart';
+import 'package:laci/shop_api.dart';
+import 'package:material_ui/material_ui.dart';
 
-// Same shape as the response of laravel-product-api.
-const _body = {
-  'success': true,
-  'data': [
-    {
-      'id': 1,
-      'nama': 'Kopi Arabika',
-      'harga': '75000.00',
-      'deskripsi': 'Biji kopi 250 g',
-      'image_path': null,
-    },
-    {
-      'id': 2,
-      'nama': 'Teh Hijau',
-      'harga': 12500.5,
-      'deskripsi': null,
-      'image_path': null,
-    },
-  ],
-};
-
-ProductApi _api(int status) => ProductApi(
-  baseUrl: 'http://test',
-  client: MockClient(
-    (request) async => http.Response(jsonEncode(_body), status),
-  ),
-);
+import 'fake_shop.dart';
 
 void main() {
   test('formats rupiah', () {
@@ -43,24 +16,37 @@ void main() {
     expect(formatRupiah(12500.5), 'Rp12.500,50');
   });
 
+  test('adds separators while typing', () {
+    String type(String text) => const ThousandsFormatter()
+        .formatEditUpdate(TextEditingValue.empty, TextEditingValue(text: text))
+        .text;
+    expect(type('50000'), '50.000');
+    expect(type('50.0001'), '500.001');
+    expect(type('abc'), '');
+  });
+
   testWidgets('shows, searches, and opens products', (tester) async {
-    await tester.pumpWidget(ProductApp(api: _api(200)));
+    await tester.pumpWidget(LaciApp(api: FakeShop().api));
     await tester.pumpAndSettle();
 
     expect(find.text('Kopi Arabika'), findsOneWidget);
-    expect(find.text('Rp75.000'), findsOneWidget);
+    expect(find.text('Rp75.000, stok 1'), findsOneWidget);
 
     await tester.enterText(find.byType(TextField), 'teh');
     await tester.pump();
     expect(find.text('Kopi Arabika'), findsNothing);
 
-    await tester.tap(find.text('Teh Hijau'));
+    await tester.tap(find.byTooltip('Lihat detail Teh Hijau'));
     await tester.pumpAndSettle();
     expect(find.text('Tidak ada deskripsi.'), findsOneWidget);
   });
 
   testWidgets('offers a retry when the server fails', (tester) async {
-    await tester.pumpWidget(ProductApp(api: _api(500)));
+    final api = ShopApi(
+      baseUrl: 'http://test',
+      client: MockClient((_) async => http.Response('{}', 500)),
+    );
+    await tester.pumpWidget(LaciApp(api: api));
     await tester.pumpAndSettle();
 
     expect(find.text('Server mengembalikan kode 500.'), findsOneWidget);
