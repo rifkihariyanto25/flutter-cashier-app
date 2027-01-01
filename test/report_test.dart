@@ -68,8 +68,8 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.textContaining('1 transaksi, tidak'), findsOneWidget);
-    expect(find.text('Teh Hijau, 1 terjual'), findsOneWidget);
-    expect(find.text('Kopi Arabika, sisa 1'), findsOneWidget);
+    expect(find.bySemanticsLabel('Teh Hijau\n1 terjual'), findsOneWidget);
+    expect(find.text('sisa 1'), findsOneWidget);
 
     await tester.tap(find.text('7 hari'));
     await tester.pumpAndSettle();

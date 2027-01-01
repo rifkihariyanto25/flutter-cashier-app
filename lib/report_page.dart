@@ -1,8 +1,10 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:material_ui/material_ui.dart';
 
 import 'product.dart';
+import 'product_image.dart';
 import 'receipt_page.dart';
 import 'report.dart';
 import 'rupiah.dart';
@@ -10,6 +12,7 @@ import 'sale.dart';
 import 'sale_queue.dart';
 import 'shop_api.dart';
 import 'shop_name.dart';
+import 'theme.dart';
 
 class ReportPage extends StatefulWidget {
   const ReportPage({super.key, required this.queue, required this.products});
@@ -106,12 +109,12 @@ class _ReportPageState extends State<ReportPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
+      appBar: BackBar(
         title: const Text('Laporan'),
         actions: [
           IconButton(
             onPressed: _editShopName,
-            icon: const Icon(Icons.storefront),
+            icon: const Icon(Icons.storefront_outlined),
             tooltip: 'Nama toko di struk',
           ),
         ],
@@ -123,7 +126,7 @@ class _ReportPageState extends State<ReportPage> {
             listenable: widget.queue,
             builder: (context, _) => ListView(
               physics: const AlwaysScrollableScrollPhysics(),
-              padding: const EdgeInsets.symmetric(vertical: 8),
+              padding: const EdgeInsets.only(bottom: 24),
               children: [
                 _periods(),
                 ..._summary(),
@@ -176,15 +179,15 @@ class _ReportPageState extends State<ReportPage> {
   }
 
   Widget _heading(String text) => Padding(
-    padding: const EdgeInsets.fromLTRB(16, 24, 16, 4),
+    padding: const EdgeInsets.fromLTRB(20, 24, 20, 10),
     child: Semantics(
       header: true,
-      child: Text(text, style: Theme.of(context).textTheme.titleMedium),
+      child: Text(text, style: Theme.of(context).textTheme.titleLarge),
     ),
   );
 
   Widget _line(String text) => Padding(
-    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+    padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
     child: Text(text),
   );
 
@@ -217,39 +220,136 @@ class _ReportPageState extends State<ReportPage> {
     }
     final report = data.report;
     final waiting = widget.queue.waiting;
+    final theme = Theme.of(context);
     return [
-      _heading('Omzet'),
-      Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16),
-        child: Text(
-          formatRupiah(report.revenue),
-          style: Theme.of(context).textTheme.headlineMedium,
+      Container(
+        margin: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+        padding: const EdgeInsets.all(20),
+        decoration: BoxDecoration(
+          color: theme.colorScheme.primaryContainer,
+          borderRadius: BorderRadius.circular(32),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Semantics(header: true, child: const Text('Omzet')),
+            Amount(
+              formatRupiah(report.revenue),
+              style: theme.textTheme.displayMedium,
+            ),
+            const SizedBox(height: 4),
+            Text(
+              '${report.saleCount} transaksi, tidak termasuk yang dibatalkan.',
+            ),
+            if (waiting > 0)
+              Text(
+                '$waiting transaksi di HP ini belum terkirim dan belum dihitung.',
+              ),
+          ],
         ),
       ),
-      _line('${report.saleCount} transaksi, tidak termasuk yang dibatalkan.'),
-      if (waiting > 0)
-        _line(
-          '$waiting transaksi di HP ini belum terkirim dan belum dihitung.',
-        ),
       if (report.bestSellers.isNotEmpty) ...[
-        _heading('Produk terlaris'),
+        _heading('Paling laku'),
         for (final item in report.bestSellers)
-          _line('${item.name}, ${item.quantity} terjual'),
+          _bestSeller(
+            item,
+            most: report.bestSellers.map((item) => item.quantity).reduce(max),
+          ),
       ],
     ];
   }
+
+  Widget _bestSeller(({String name, int quantity}) item, {required int most}) {
+    // The report only has names; a product that was deleted has no color
+    final product = widget.products
+        .where((product) => product.name == item.name)
+        .firstOrNull;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 20, 6),
+      child: MergeSemantics(
+        child: Row(
+          children: [
+            ProductImage(
+              name: item.name,
+              url: product == null ? null : widget.queue.api.photoOf(product),
+              size: 44,
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Stack(
+                children: [
+                  Positioned.fill(
+                    child: FractionallySizedBox(
+                      alignment: AlignmentDirectional.centerStart,
+                      widthFactor: item.quantity / most,
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: productColor(context, product?.id ?? 0),
+                          borderRadius: BorderRadius.circular(18),
+                        ),
+                      ),
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 13,
+                    ),
+                    child: Text(item.name),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 12),
+            Text(
+              '${item.quantity}',
+              semanticsLabel: '${item.quantity} terjual',
+              style: Theme.of(context).textTheme.titleLarge,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _card(List<Widget> children) => Padding(
+    padding: const EdgeInsets.symmetric(horizontal: 16),
+    child: Material(
+      color: Theme.of(context).colorScheme.surfaceContainerLow,
+      borderRadius: BorderRadius.circular(28),
+      clipBehavior: Clip.antiAlias,
+      child: Column(children: children),
+    ),
+  );
 
   List<Widget> _lowStock() {
     final low = [
       for (final product in widget.products)
         if (widget.queue.stockOf(product) case final stock?
             when stock <= Product.lowStock)
-          (name: product.name, stock: stock),
+          (product: product, stock: stock),
     ]..sort((a, b) => a.stock.compareTo(b.stock));
     if (low.isEmpty) return const [];
+    final theme = Theme.of(context);
     return [
       _heading('Stok menipis'),
-      for (final item in low) _line('${item.name}, sisa ${item.stock}'),
+      _card([
+        for (final (:product, :stock) in low)
+          ListTile(
+            leading: ProductImage(
+              name: product.name,
+              url: widget.queue.api.photoOf(product),
+              size: 40,
+            ),
+            title: Text(product.name),
+            trailing: Text(
+              stock > 0 ? 'sisa $stock' : 'habis',
+              style: theme.textTheme.titleMedium?.copyWith(
+                color: theme.colorScheme.error,
+              ),
+            ),
+          ),
+      ]),
     ];
   }
 
@@ -262,10 +362,14 @@ class _ReportPageState extends State<ReportPage> {
     if (_data == null && pending.isEmpty) return const [];
     return [
       _heading('Transaksi'),
-      for (final item in pending) _tile(item.sale, note: pendingLabel(item)),
-      for (final sale in sales) _tile(sale),
       if (pending.isEmpty && sales.isEmpty)
-        _line('Belum ada transaksi pada periode ini.'),
+        _line('Belum ada transaksi pada periode ini.')
+      else
+        _card([
+          for (final item in pending)
+            _tile(item.sale, note: pendingLabel(item)),
+          for (final sale in sales) _tile(sale),
+        ]),
       if (_data?.sales.length == ShopApi.maxSales)
         _line('Hanya ${ShopApi.maxSales} transaksi terbaru yang ditampilkan.'),
     ];
@@ -274,7 +378,10 @@ class _ReportPageState extends State<ReportPage> {
   Widget _tile(Sale sale, {String? note}) {
     return ListTile(
       onTap: () => _open(sale),
-      title: Text(formatRupiah(sale.total)),
+      title: Text(
+        formatRupiah(sale.total),
+        style: Theme.of(context).textTheme.titleMedium,
+      ),
       subtitle: Text(
         [
           formatSaleTime(context, sale.time),
@@ -283,9 +390,6 @@ class _ReportPageState extends State<ReportPage> {
         ].join('\n'),
       ),
       trailing: sale.cancelled ? const Text('Dibatalkan') : null,
-      shape: Border(
-        bottom: BorderSide(color: Theme.of(context).colorScheme.outlineVariant),
-      ),
     );
   }
 }
