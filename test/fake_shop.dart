@@ -30,6 +30,9 @@ class FakeShop {
 
   bool offline = false;
 
+  /// Required on every request when it is not empty.
+  String password = '';
+
   /// Handles the next sale but loses the answer.
   bool loseAnswer = false;
 
@@ -47,6 +50,10 @@ class FakeShop {
 
   Future<http.Response> _handle(http.Request request) async {
     if (offline) throw http.ClientException('no connection');
+    final auth = 'Basic ${base64Encode(utf8.encode('laci:$password'))}';
+    if (password.isNotEmpty && request.headers['Authorization'] != auth) {
+      return http.Response('{"message":"Kata sandi toko salah."}', 401);
+    }
     final path = request.url.path;
     if (path == '/api/product') return _json(products);
     if (path.endsWith('/cancel')) {

@@ -10,6 +10,7 @@ import 'report.dart';
 import 'rupiah.dart';
 import 'sale.dart';
 import 'sale_queue.dart';
+import 'server.dart';
 import 'shop_api.dart';
 import 'shop_name.dart';
 import 'theme.dart';
@@ -106,6 +107,10 @@ class _ReportPageState extends State<ReportPage> {
     if (mounted) await askShopName(context, current: current);
   }
 
+  Future<void> _setServer() async {
+    if (await askServer(context, widget.queue) && mounted) _choose(_days);
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -116,6 +121,12 @@ class _ReportPageState extends State<ReportPage> {
             onPressed: _editShopName,
             icon: const Icon(Icons.storefront_outlined),
             tooltip: 'Nama toko di struk',
+          ),
+          const SizedBox(width: 8),
+          IconButton(
+            onPressed: _setServer,
+            icon: const Icon(Icons.cloud_outlined),
+            tooltip: 'Server toko',
           ),
         ],
       ),

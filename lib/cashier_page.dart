@@ -12,6 +12,7 @@ import 'receipt_page.dart';
 import 'report_page.dart';
 import 'rupiah.dart';
 import 'sale_queue.dart';
+import 'server.dart';
 import 'shop_api.dart';
 import 'shop_name.dart';
 import 'theme.dart';
@@ -35,6 +36,7 @@ class _CashierPageState extends State<CashierPage> {
 
   /// When the products on screen were received, if the last attempt failed.
   DateTime? _staleSince;
+  String _staleReason = '';
   int _synced = 0;
   late final Timer _timer;
   late final AppLifecycleListener _lifecycle;
@@ -108,6 +110,7 @@ class _CashierPageState extends State<CashierPage> {
       if (!mounted) return;
       setState(() {
         _error = e.message;
+        _staleReason = e.unreachable ? 'Belum terhubung.' : e.message;
         _staleSince = _loadedAt ?? cachedAt ?? _staleSince;
       });
     }
@@ -119,12 +122,19 @@ class _CashierPageState extends State<CashierPage> {
   }
 
   Future<void> _open(Widget page) async {
+    final api = widget.queue.api;
+    final server = (api.baseUrl, api.password);
     await Navigator.push(
       context,
       MaterialPageRoute<void>(builder: (_) => page),
     );
     // The receipt and the report can both change it
     _loadName();
+    if (server != (api.baseUrl, api.password)) _refresh();
+  }
+
+  Future<void> _setServer() async {
+    if (await askServer(context, widget.queue) && mounted) _retry();
   }
 
   Future<void> _refresh() async {
@@ -257,7 +267,7 @@ class _CashierPageState extends State<CashierPage> {
       if (waiting > 0)
         '$waiting transaksi belum terkirim. Dikirim otomatis saat terhubung.',
       if (stale != null)
-        'Belum terhubung. Produk dari ${formatSaleTime(context, stale)}.',
+        '$_staleReason Produk dari ${formatSaleTime(context, stale)}.',
     ];
     if (lines.isEmpty) return null;
     final colors = Theme.of(context).colorScheme;
@@ -294,6 +304,11 @@ class _CashierPageState extends State<CashierPage> {
               Text(_error!, textAlign: TextAlign.center),
               const SizedBox(height: 16),
               FilledButton(onPressed: _retry, child: const Text('Coba lagi')),
+              const SizedBox(height: 8),
+              TextButton(
+                onPressed: _setServer,
+                child: const Text('Atur server'),
+              ),
             ],
           ),
         ),

@@ -27,16 +27,25 @@ class ApiException implements Exception {
 }
 
 class ShopApi {
-  ShopApi({http.Client? client, String? baseUrl})
+  ShopApi({http.Client? client, String? baseUrl, this.password = ''})
     : _client = client ?? http.Client(),
       baseUrl = baseUrl ?? _defaultBaseUrl();
 
   final http.Client _client;
-  final String baseUrl;
+  String baseUrl;
+
+  /// Empty when the server has none.
+  String password;
+
+  /// The same connection to another server.
+  ShopApi at(String baseUrl, String password) =>
+      ShopApi(client: _client, baseUrl: baseUrl, password: password);
 
   static String _defaultBaseUrl() {
     const fromBuild = String.fromEnvironment('API_URL');
     if (fromBuild.isNotEmpty) return fromBuild;
+    // An installed app has to be told where its shop is
+    if (!kIsWeb && kReleaseMode) return '';
     // The Android emulator reaches the host computer through 10.0.2.2.
     if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
       return 'http://10.0.2.2:8000';
@@ -87,9 +96,11 @@ class ShopApi {
   Future<Sale> cancelSale(String code) =>
       _send(_client.post(_uri('sales/$code/cancel'), headers: _headers), _sale);
 
-  static const _headers = {
+  Map<String, String> get _headers => {
     'Accept': 'application/json',
     'Content-Type': 'application/json',
+    if (password.isNotEmpty)
+      'Authorization': 'Basic ${base64Encode(utf8.encode('laci:$password'))}',
   };
 
   Uri _uri(String path, [Map<String, String>? query]) =>
@@ -102,6 +113,10 @@ class ShopApi {
     Future<http.Response> request,
     T Function(Object? data) parse,
   ) async {
+    if (baseUrl.isEmpty) {
+      request.ignore();
+      throw const ApiException('Alamat server belum diatur.');
+    }
     final http.Response response;
     try {
       response = await request.timeout(const Duration(seconds: 10));
@@ -130,13 +145,13 @@ class ShopApi {
       );
     }
 
-    // 422 carries a message written for the cashier
-    final rejected = response.statusCode == 422;
+    // These carry a message written for the cashier
+    final told = const [401, 422, 429].contains(response.statusCode);
     throw ApiException(
-      rejected && body['message'] is String
+      told && body['message'] is String
           ? body['message'] as String
           : 'Server mengembalikan kode ${response.statusCode}.',
-      rejected: rejected,
+      rejected: response.statusCode == 422,
     );
   }
 }

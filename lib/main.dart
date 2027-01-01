@@ -2,12 +2,19 @@ import 'package:material_ui/material_ui.dart';
 
 import 'cashier_page.dart';
 import 'sale_queue.dart';
+import 'server.dart';
 import 'shop_api.dart';
 import 'theme.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
-  runApp(LaciApp(queue: SaleQueue.open(ShopApi())));
+  runApp(LaciApp(queue: _openQueue()));
+}
+
+Future<SaleQueue> _openQueue() async {
+  final api = ShopApi();
+  await loadServer(api);
+  return SaleQueue.open(api);
 }
 
 class LaciApp extends StatelessWidget {
