@@ -1,14 +1,20 @@
 # Laci
 
-A cashier app for small shops, built with Flutter. It is in progress: so far it shows the products of a shop, and recording sales comes next. The product data comes from a Laravel REST API, [laravel-product-api](https://github.com/rifkihariyanto25/laravel-product-api).
+A cashier app for small shops, built with Flutter. Products and sales are stored by a Laravel REST API, [laravel-product-api](https://github.com/rifkihariyanto25/laravel-product-api).
+
+The app is in progress. Selling without an internet connection comes next, followed by sales reports.
 
 ## Features
 
-- Product list with photo, name, and price in rupiah
-- Search by name
-- Product detail with description
-- Pull to refresh
-- Loading, empty, and error states with a retry button
+- Product list with photo, price, and stock, with search by name
+- Tap products to fill the cart, then change the quantities
+- The total and the change are worked out, and a payment that is too low is refused
+- A warning when the cart holds more than the counted stock
+- The latest 50 sales, each of which can be cancelled; cancelling returns the stock
+- Sending a sale again after a lost connection never records it twice
+- When a price changed in the meantime, the new total is shown before the sale is finished
+
+There is no login: anyone with the app and access to the server can record and cancel sales.
 
 ## Tech Stack
 
@@ -37,6 +43,6 @@ Product photos need `php artisan storage:link` on the backend. In a web build, t
 
 Run the tests with `flutter test`. GitHub Actions runs them on every push and builds an Android APK, which is attached to each run as `laci-apk`. That APK uses the emulator address, so to install it on a phone, build it yourself with the `API_URL` option above.
 
-## API Response
+## API
 
-The app reads `GET /api/product` and uses these fields: `data[].id`, `nama`, `harga`, `deskripsi`, and `image_path`.
+The app uses `GET /api/product`, `GET /api/sales`, `POST /api/sales`, and `POST /api/sales/{kode}/cancel`. They are described in the [backend README](https://github.com/rifkihariyanto25/laravel-product-api#sales-api).
