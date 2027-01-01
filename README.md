@@ -1,6 +1,6 @@
-# Flutter Product List
+# Laci
 
-A Flutter app that shows product names and prices from a Laravel REST API. It is paired with [laravel-product-api](https://github.com/rifkihariyanto25/laravel-product-api).
+A cashier app for small shops, built with Flutter. It is in progress: so far it shows the products of a shop, and recording sales comes next. The product data comes from a Laravel REST API, [laravel-product-api](https://github.com/rifkihariyanto25/laravel-product-api).
 
 ## Features
 
@@ -12,12 +12,13 @@ A Flutter app that shows product names and prices from a Laravel REST API. It is
 
 ## Tech Stack
 
-- Flutter (Dart SDK 3.7)
+- Flutter 3.50 or later (Dart 3.14)
+- `material_ui`
 - `http`
 
 ## Getting Started
 
-Prerequisites: Flutter with Dart SDK 3.7 or later, and a running [laravel-product-api](https://github.com/rifkihariyanto25/laravel-product-api).
+Prerequisites: Flutter 3.50 or later, and a running [laravel-product-api](https://github.com/rifkihariyanto25/laravel-product-api).
 
 ```bash
 git clone https://github.com/rifkihariyanto25/flutter-product-list.git
@@ -34,7 +35,7 @@ flutter run --dart-define=API_URL=http://192.168.1.10:8000
 
 Product photos need `php artisan storage:link` on the backend. In a web build, the browser may block photos because of CORS.
 
-Run the tests with `flutter test`.
+Run the tests with `flutter test`. GitHub Actions runs them on every push and builds an Android APK, which is attached to each run as `laci-apk`. That APK uses the emulator address, so to install it on a phone, build it yourself with the `API_URL` option above.
 
 ## API Response
 
