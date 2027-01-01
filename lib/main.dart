@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'cashier_page.dart';
 import 'sale_queue.dart';
 import 'shop_api.dart';
+import 'theme.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -19,7 +20,8 @@ class LaciApp extends StatelessWidget {
     return MaterialApp(
       title: 'Laci',
       debugShowCheckedModeBanner: false,
-      theme: ThemeData(colorSchemeSeed: Colors.teal),
+      theme: laciTheme(Brightness.light),
+      darkTheme: laciTheme(Brightness.dark),
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
       supportedLocales: const [Locale('id')],
       home: FutureBuilder(
