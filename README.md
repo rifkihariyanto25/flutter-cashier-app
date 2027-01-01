@@ -2,7 +2,7 @@
 
 A cashier app for small shops, built with Flutter. Products and sales are stored by a Laravel REST API, [laravel-product-api](https://github.com/rifkihariyanto25/laravel-product-api).
 
-The app is in progress. Selling without an internet connection comes next, followed by sales reports.
+The app is in progress. Sales reports and receipts come next, followed by a new design.
 
 ## Features
 
@@ -10,9 +10,20 @@ The app is in progress. Selling without an internet connection comes next, follo
 - Tap products to fill the cart, then change the quantities
 - The total and the change are worked out, and a payment that is too low is refused
 - A warning when the cart holds more than the counted stock
+- Selling works without an internet connection, once the products have been loaded
 - The latest 50 sales, each of which can be cancelled; cancelling returns the stock
-- Sending a sale again after a lost connection never records it twice
-- When a price changed in the meantime, the new total is shown before the sale is finished
+
+### Selling without internet
+
+Every sale is saved on the phone first and then sent to the server. Waiting sales are sent when the app opens or comes back to the front, and every 30 seconds while it is open. They are not sent while the app is closed.
+
+- A sale keeps its own code, so sending it again never records it twice.
+- A sale keeps the price and time at which it was made, even if the product changes before it is sent.
+- Two phones can sell the last item at the same moment. Both sales are kept and the stock goes below zero, which shows that it has to be counted again.
+- A sale that the server refuses stays on the phone with the reason.
+- Uninstalling the app or clearing its data deletes sales that were not sent yet.
+
+Without a connection, product photos and sales that were already sent are not shown.
 
 There is no login: anyone with the app and access to the server can record and cancel sales.
 
@@ -21,6 +32,7 @@ There is no login: anyone with the app and access to the server can record and c
 - Flutter 3.50 or later (Dart 3.14)
 - `material_ui`
 - `http`
+- `shared_preferences`
 
 ## Getting Started
 
