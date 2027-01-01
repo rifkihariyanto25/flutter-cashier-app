@@ -15,8 +15,8 @@ class ApiException implements Exception {
 
 class ProductApi {
   ProductApi({http.Client? client, String? baseUrl})
-      : _client = client ?? http.Client(),
-        baseUrl = baseUrl ?? _defaultBaseUrl();
+    : _client = client ?? http.Client(),
+      baseUrl = baseUrl ?? _defaultBaseUrl();
 
   final http.Client _client;
   final String baseUrl;
@@ -36,10 +36,12 @@ class ProductApi {
   Future<List<Product>> fetchProducts() async {
     final http.Response response;
     try {
-      response = await _client.get(
-        Uri.parse('$baseUrl/api/product'),
-        headers: {'Accept': 'application/json'},
-      ).timeout(const Duration(seconds: 10));
+      response = await _client
+          .get(
+            Uri.parse('$baseUrl/api/product'),
+            headers: {'Accept': 'application/json'},
+          )
+          .timeout(const Duration(seconds: 10));
     } on TimeoutException {
       throw ApiException('Server di $baseUrl terlalu lama merespons.');
     } on Exception {

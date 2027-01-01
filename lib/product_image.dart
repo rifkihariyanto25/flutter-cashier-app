@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Product photo, with an icon when there is none or it fails to load.
 class ProductImage extends StatelessWidget {
